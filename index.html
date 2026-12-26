@@ -370,14 +370,11 @@
     while(group.children.length < n){
       const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
       p.setAttribute("fill", fillColor);
-      p.setAttribute("opacity", "1");
+      p.setAttribute("opacity", "0");
       group.appendChild(p);
     }
     while(group.children.length > n) group.removeChild(group.lastChild);
-    for(const el of group.children){
-      el.setAttribute("fill", fillColor);
-      el.setAttribute("opacity", "1");
-    }
+    for(const el of group.children) el.setAttribute("fill", fillColor);
   }
 
   let currentSets = [makeCirclePoints(BASE_R)];
@@ -469,62 +466,75 @@
 
   function findShapeInTranscript(transcript){
     const text = String(transcript || "").toLowerCase()
-      .replace(/[^a-z0-9\s-]/g, " ")
+      .replace(/[^a-z0-9\\s-]/g, " ")
       .replace(/-/g, " ")
-      .replace(/\s+/g, " ")
+      .replace(/\\s+/g, " ")
       .trim();
     if(!text) return null;
 
-    const candidates = SHAPES.map(name => ({ phrase:name, value:name }));
-    const shapeNames = new Set(SHAPES);
-    for(const [phrase, value] of Object.entries(VOICE_ALIASES)){
-      if(shapeNames.has(value) || BUILTIN_PATHS[value.replace(/\s+/g, "-")]){
-        candidates.push({ phrase, value });
+    const stopWords = new Set([
+      "a","an","the","i","me","my","you","your","please","can","could","would",
+      "will","give","show","make","get","want","like","to","for","of","and",
+      "it","is","there","put","place","draw","create","add","hey","okay"
+    ]);
+    const candidates = [...new Set([
+      ...SHAPES,
+      ...Object.entries(VOICE_ALIASES)
+        .filter(([phrase, value]) => SHAPES.includes(value) || BUILTIN_PATHS[value.replace(/\\s+/g,"-")])
+        .map(([phrase]) => phrase)
+    ])].map(phrase => ({
+      phrase: phrase.toLowerCase().replace(/-/g," ").replace(/\\s+/g," ").trim(),
+      value: VOICE_ALIASES[phrase] || phrase
+    }));
+
+    const padded = " " + text + " ";
+    let bestExact = null;
+    for(const c of candidates){
+      const at = padded.indexOf(" " + c.phrase + " ");
+      if(at >= 0 && (!bestExact || at < bestExact.at || (at === bestExact.at && c.phrase.length > bestExact.length))){
+        bestExact = {value:c.value,at,length:c.phrase.length};
       }
     }
+    if(bestExact) return bestExact.value;
 
-    const words = [...text.matchAll(/[a-z0-9]+/g)];
+    const words = [...text.matchAll(/[a-z0-9]+/g)]
+      .filter(m => !stopWords.has(m[0]) && m[0].length >= 3);
+    if(!words.length) return null;
+
+    // Score every meaningful word against every available shape/alias.
+    // Prefer close spelling matches; longer shape names win ties.
     let best = null;
-    const consider = (value, index, score, length) => {
-      if(!best || index < best.index ||
-        (index === best.index && score > best.score) ||
-        (index === best.index && score === best.score && length > best.length)){
-        best = { value, index, score, length };
-      }
-    };
-
-    // Exact multi-word and single-word matches first.
-    for(const candidate of candidates){
-      const phrase = candidate.phrase.toLowerCase().replace(/-/g, " ").replace(/\s+/g, " ").trim();
-      const index = (" " + text + " ").indexOf(" " + phrase + " ");
-      if(index >= 0) consider(candidate.value, index, 3, phrase.length);
-    }
-
-    // Also compare individual spoken words with shape names and aliases.
     for(const wordMatch of words){
       const word = wordMatch[0];
-      const index = wordMatch.index;
-      for(const candidate of candidates){
-        const phrase = candidate.phrase.toLowerCase().replace(/-/g, " ").trim();
-        if(phrase.includes(" ")) continue;
-
-        // A shape name at the start of a longer word: "catapult" -> "cat".
-        if(word.length > phrase.length && word.startsWith(phrase) && phrase.length >= 3){
-          consider(candidate.value, index, 2, phrase.length);
-          continue;
-        }
-
-        // Tolerate small speech-to-text spelling errors, but avoid wild guesses.
-        if(word.length < 3 || phrase.length < 3) continue;
-        const distance = voiceEditDistance(word, phrase);
-        const limit = Math.max(word.length, phrase.length) >= 7 ? 2 : 1;
+      for(const c of candidates){
+        if(c.phrase.includes(" ")) continue;
+        const phrase = c.phrase;
+        let distance = voiceEditDistance(word, phrase);
+        let prefix = word.length > phrase.length && word.startsWith(phrase) && phrase.length >= 3;
+        if(prefix) distance = 0;
         const similarity = 1 - distance / Math.max(word.length, phrase.length);
-        if(distance > 0 && distance <= limit && similarity >= 0.68){
-          consider(candidate.value, index, 1, phrase.length);
+        const allowed = Math.max(word.length, phrase.length) >= 8 ? 2 : 1;
+        if(!prefix && (distance > allowed || similarity < 0.68)) continue;
+        const score = (prefix ? 1.02 : similarity) + Math.min(phrase.length,12) * 0.001;
+        if(!best || score > best.score){
+          best = {value:c.value,score,position:wordMatch.index};
         }
       }
     }
-    return best ? best.value : null;
+    if(best) return best.value;
+
+    // The user asked for a result every time: if no close match exists,
+    // map the first meaningful spoken word to its nearest available shape.
+    let nearest = null;
+    for(const wordMatch of words){
+      for(const c of candidates){
+        if(c.phrase.includes(" ")) continue;
+        const distance = voiceEditDistance(wordMatch[0], c.phrase);
+        const score = 1 - distance / Math.max(wordMatch[0].length,c.phrase.length);
+        if(!nearest || score > nearest.score) nearest = {value:c.value,score};
+      }
+    }
+    return nearest ? nearest.value : "blob";
   }
 
   async function runVoiceCommand(transcript){
@@ -623,11 +633,11 @@
     if(recognition || !SpeechRecognition) return;
     recognition = new SpeechRecognition();
     recognition.continuous = true;
-    // Only act on completed phrases: interim transcripts often change mid-sentence
-    // and caused accidental commands before the speaker had finished.
     recognition.interimResults = false;
+    // Keep English as the recognition language; use more alternatives so the
+    // shape matcher can choose the closest plausible transcription.
     recognition.lang = "en-US";
-    recognition.maxAlternatives = 5;
+    recognition.maxAlternatives = 8;
 
     // Give the speech engine extra context for the shapes and voice commands.
     // This is optional because not every browser implements contextual biasing.
@@ -654,11 +664,15 @@
         // Prefer an alternative that contains a known shape, even if the
         // recognizer's first transcription contains surrounding conversation.
         let chosen = res[0].transcript;
+        let chosenScore = -1;
         for(let a = 0; a < res.length; a++){
           const alternative = res[a].transcript;
-          if(findShapeInTranscript(alternative)){
+          const match = findShapeInTranscript(alternative);
+          const confidence = Number(res[a].confidence) || 0;
+          const score = (match ? 1 : 0) + confidence * 0.25;
+          if(score > chosenScore){
             chosen = alternative;
-            break;
+            chosenScore = score;
           }
         }
         await runVoiceCommand(chosen);
@@ -689,7 +703,7 @@
         clearTimeout(voiceRestartTimer);
         voiceRestartTimer = setTimeout(() => {
           try{ recognition.start(); }catch(e){ bindUnlock(); }
-        }, 180);
+        }, 350);
       } else {
         bindUnlock();
       }
@@ -832,6 +846,7 @@
     ensurePaths(currentSets.length);
     for(let i = 0; i < currentSets.length; i++){
       group.children[i].setAttribute("d", toSmoothPath(currentSets[i]));
+      if(!morphing) group.children[i].setAttribute("opacity", "1");
     }
 
     if(!backGroup.firstChild) ensureBackPath();
@@ -1007,8 +1022,9 @@
     const softBlob = makePerfectCircleSets();
     const first = buildPlan(currentSets, softBlob);
     const second = buildPlan(softBlob, tgt);
-    first.ms = Math.max(first.ms, 2200);
-    second.ms = Math.max(second.ms, 2200);
+    // Quick but still eased: two short stages keep the contour from snapping.
+    first.ms = 850;
+    second.ms = 850;
     transitionQueue = [first, second];
   }
 
