@@ -770,7 +770,7 @@
     // Keep English as the recognition language; use more alternatives so the
     // shape matcher can choose the closest plausible transcription.
     recognition.lang = "en-US";
-    recognition.maxAlternatives = 8;
+    recognition.maxAlternatives = 12;
 
     // Give the speech engine extra context for the shapes and voice commands.
     // This is optional because not every browser implements contextual biasing.
@@ -788,50 +788,44 @@
       voicePill.classList.add("listening");
       setVoiceStatus("Listening… say a shape or command");
       updateLiveTranscript("");
+      lastInterimShape = "";
     };
 
+    let lastInterimShape = '';
     recognition.onresult = async event => {
-      // Work from the best recognition alternative. A shape match matters
-      // more than the engine's raw confidence score.
       for(let i = event.resultIndex; i < event.results.length; i++){
         const result = event.results[i];
-        let chosen = result[0]?.transcript || "";
-        let chosenScore = -1;
-        for(let a = 0; a < result.length; a++){
-          const transcript = result[a]?.transcript || "";
+        let chosen = '';
+        let chosenScore = -Infinity;
+        let chosenShape = null;
+        for(let n = 0; n < result.length; n++){
+          const transcript = result[n]?.transcript || '';
           const match = findShapeInTranscript(transcript);
-          const confidence = Number(result[a]?.confidence) || 0;
-          const score = (match ? 2 : 0) + confidence;
-          if(score > chosenScore){
-            chosen = transcript;
-            chosenScore = score;
-          }
+          const confidence = Number(result[n]?.confidence) || 0;
+          const score = (match ? 100 : 0) + confidence;
+          if(score > chosenScore){ chosen = transcript; chosenShape = match; chosenScore = score; }
         }
         if(!chosen.trim()) continue;
         updateLiveTranscript(chosen);
-
         if(result.isFinal){
-          // A final result is the strongest signal: act immediately.
           clearTimeout(voiceCandidateTimer);
           voiceCandidateTimer = null;
-          pendingVoiceTranscript = "";
+          pendingVoiceTranscript = '';
+          if(chosenShape) lastInterimShape = chosenShape;
           await runVoiceCommand(chosen);
-        } else if(findShapeInTranscript(chosen)){
-          // Also react to a stable interim phrase, so the shape can appear
-          // without waiting for a long silence. Reset the short timer as the
-          // person continues speaking, preventing early partial-word guesses.
+        } else if(chosenShape && chosenShape !== lastInterimShape){
           pendingVoiceTranscript = chosen;
           clearTimeout(voiceCandidateTimer);
           voiceCandidateTimer = setTimeout(() => {
             const stable = pendingVoiceTranscript;
-            pendingVoiceTranscript = "";
+            pendingVoiceTranscript = '';
             voiceCandidateTimer = null;
-            if(stable && findShapeInTranscript(stable)) runVoiceCommand(stable);
-          }, 650);
+            const shape = findShapeInTranscript(stable);
+            if(shape){ lastInterimShape = shape; runVoiceCommand(stable); }
+          }, 180);
         }
       }
     };
-
     recognition.onerror = event => {
       if(event.error === "not-allowed" || event.error === "service-not-allowed"){
         isListening = false;
