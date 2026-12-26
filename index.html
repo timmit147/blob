@@ -407,7 +407,8 @@
     for(const el of group.children) el.setAttribute("fill", fillColor);
   }
 
-  let currentSets = [makeCirclePoints(BASE_R)];
+  // Start small so the opening transition into the living blob is visible.
+  let currentSets = [makeCirclePoints(BASE_R * 0.18)];
   let currentName = "blob";
 
   let zoomPct = 55;
@@ -1113,7 +1114,8 @@
     if(morphing){
       // Advance by the capped frame delta, never by wall-clock time. A slow frame
       // or a tab pause therefore cannot make the shape jump to a later state.
-      morphProgress = Math.min(1, morphProgress + dt / morphDur);
+      // dt is in seconds while morphDur is in milliseconds.
+      morphProgress = Math.min(1, morphProgress + (dt * 1000) / morphDur);
       applyMorphGeometry(morphProgress);
       if(morphProgress >= 1){
         morphing = false;
