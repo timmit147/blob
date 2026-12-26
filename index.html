@@ -1018,7 +1018,7 @@
   // Interpolate aligned contour geometry directly: no opacity swap or flash.
   function beginMorph(nextSets, ms, meta){
     const plan = buildPlan(currentSets, nextSets);
-    fromSets = deepCopy(currentSets);
+    fromSets = deepCopy(plan.fromSets || currentSets);
     toSets = deepCopy(plan.sets);
     morphMeta = meta || plan.meta || { type: "same" };
     morphStart = performance.now();
@@ -1121,7 +1121,7 @@
     const m = current.length, n = target.length;
     if(m === n){
       const aligned = current.map((c, i) => alignIndex(c, target[i]));
-      return { sets: aligned, ms: MS_DIRECT, meta: { type: "same", k: n } };
+      return { fromSets: deepCopy(current), sets: aligned, ms: MS_DIRECT, meta: { type: "same", k: n } };
     }
     const k = Math.max(m, n);
     let curK = expandByCopyNoOffset(current, k);
@@ -1136,9 +1136,9 @@
       normalizeTotal(finalOne);
       const final = finalOne[0];
       const allToFinal = new Array(k).fill(0).map((_, i) => alignIndex(curK[i], final));
-      return { sets: allToFinal, ms: MS_MIX, meta: { type: "combine", k, targetSingleSets: finalOne } };
+      return { fromSets: curK, sets: allToFinal, ms: MS_MIX, meta: { type: "combine", k, targetSingleSets: finalOne } };
     }
-    return { sets: alignedTgt, ms: MS_MIX, meta: { type: "split", k } };
+    return { fromSets: curK, sets: alignedTgt, ms: MS_MIX, meta: { type: "split", k } };
   }
 
   function makePerfectCircleSets(){
