@@ -446,6 +446,11 @@
   let lastVoiceCommand = "", lastVoiceCommandAt = 0;
   let lastNumberCommandAt = 0;
   let numberMorphDuration = 220;
+  let numberSpeechQueue = [];
+  let numberQueueTimer = null;
+  let lastQueuedNumber = "";
+  let numberQueueBusy = false;
+  let numberSequenceKey = "";
 
   const VOICE_ALIASES = {
     "plane":"plane", "airplane":"plane", "aeroplane":"plane", "plain":"plane",
@@ -619,6 +624,28 @@
     return row[b.length];
   }
 
+  function findNumberSequence(transcript){
+    const words = String(transcript || "").toLowerCase()
+      .replace(/[^a-z0-9\s-]/g," ").replace(/-/g," ").split(/\s+/).filter(Boolean);
+    const wordNumbers = {
+      one:"1",two:"2",three:"3",four:"4",five:"5",six:"6",seven:"7",eight:"8",nine:"9",ten:"10",
+      eleven:"11",twelve:"12",thirteen:"13",fourteen:"14",fifteen:"15",sixteen:"16",seventeen:"17",
+      eighteen:"18",nineteen:"19",twenty:"20"
+    };
+    const out = [];
+    for(let i=0;i<words.length;i++){
+      const w=words[i];
+      if(/^([1-9]|1[0-9]|2[0-5])$/.test(w)){ out.push(w); continue; }
+      if(w==="twenty" && ["one","two","three","four","five"].includes(words[i+1])){
+        out.push(String(20+({one:1,two:2,three:3,four:4,five:5}[words[i+1]])));
+        i++;
+        continue;
+      }
+      if(wordNumbers[w]) out.push(wordNumbers[w]);
+    }
+    return out;
+  }
+
   function findShapeInTranscript(transcript){
     const text = String(transcript || "").toLowerCase()
       .replace(/[^a-z0-9\s-]/g, " ")
@@ -685,6 +712,11 @@
   }
 
   async function runVoiceCommand(transcript){
+    const numberSequence = findNumberSequence(transcript);
+    if(numberSequence.length){
+      enqueueRecognizedNumbers(transcript);
+      return;
+    }
     const matchedShape = findShapeInTranscript(transcript);
     const normalized = normalizeVoiceCommand(transcript);
     const controlCommands = new Set([
@@ -845,6 +877,15 @@
         }
         if(!chosen.trim()) continue;
         updateLiveTranscript(chosen);
+        if(findNumberSequence(chosen).length){
+          enqueueRecognizedNumbers(chosen);
+          if(result.isFinal){
+            clearTimeout(voiceCandidateTimer);
+            voiceCandidateTimer=null;
+            pendingVoiceTranscript='';
+          }
+          continue;
+        }
         if(result.isFinal){
           clearTimeout(voiceCandidateTimer);
           voiceCandidateTimer = null;
@@ -1426,6 +1467,46 @@
     currentName = low;
     pushHistory(low);
     await morphToTargetWithRules(sets);
+  }
+
+  function enqueueRecognizedNumbers(transcript){
+    const sequence=findNumberSequence(transcript);
+    if(!sequence.length) return false;
+    const key=sequence.join(",");
+    if(key===numberSequenceKey) return true;
+    const previous=numberSequenceKey ? numberSequenceKey.split(",") : [];
+    let common=0;
+    while(common<previous.length && common<sequence.length && previous[common]===sequence[common]) common++;
+    const additions=sequence.slice(common);
+    numberSequenceKey=key;
+    for(const number of additions){
+      if(number===lastQueuedNumber && !numberSpeechQueue.length) continue;
+      numberSpeechQueue.push(number);
+      lastQueuedNumber=number;
+    }
+    processNumberSpeechQueue();
+    return true;
+  }
+
+  function processNumberSpeechQueue(){
+    if(numberQueueBusy || !numberSpeechQueue.length) return;
+    numberQueueBusy=true;
+    const number=numberSpeechQueue.shift();
+    const now=Date.now();
+    if(lastNumberCommandAt){
+      const cadence=now-lastNumberCommandAt;
+      if(cadence>=100 && cadence<=1800){
+        numberMorphDuration=Math.max(100,Math.min(420,cadence*0.82));
+      }
+    }
+    lastNumberCommandAt=now;
+    const duration=numberMorphDuration;
+    applyNumberAtCountingSpeed(number,duration).finally(()=>{
+      numberQueueTimer=setTimeout(()=>{
+        numberQueueBusy=false;
+        processNumberSpeechQueue();
+      },Math.max(35,duration*0.72));
+    });
   }
 
   async function applyNumberAtCountingSpeed(number, duration){
