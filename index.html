@@ -241,7 +241,7 @@
   let mode = "blob";
   let raf = null;
 
-  let morphing = false, morphStart = 0, morphDur = MS_DIRECT;
+  let morphing = false, morphStart = 0, morphDur = MS_DIRECT, morphProgress = 0;
   let fromSets = null, toSets = null;
   let morphMeta = null;
 
@@ -1022,7 +1022,8 @@
     toSets = deepCopy(plan.sets);
     morphMeta = meta || plan.meta || { type: "same" };
     morphStart = performance.now();
-    morphDur = Math.max(1000, ms || plan.ms || MS_DIRECT);
+    morphProgress = 0;
+    morphDur = Math.max(2600, ms || plan.ms || MS_DIRECT);
     morphing = true;
     ensurePaths(Math.max(fromSets.length, toSets.length));
     for(const p of group.children) p.setAttribute("opacity", "1");
@@ -1070,9 +1071,11 @@
     }
 
     if(morphing){
-      const tt = Math.min(1, (now - morphStart) / morphDur);
-      applyMorphGeometry(tt);
-      if(tt >= 1){
+      // Advance by the capped frame delta, never by wall-clock time. A slow frame
+      // or a tab pause therefore cannot make the shape jump to a later state.
+      morphProgress = Math.min(1, morphProgress + dt / morphDur);
+      applyMorphGeometry(morphProgress);
+      if(morphProgress >= 1){
         morphing = false;
         if(morphMeta && morphMeta.type === "combine" && morphMeta.targetSingleSets){
           currentSets = deepCopy(morphMeta.targetSingleSets);
@@ -1126,8 +1129,9 @@
     const k = Math.max(m, n);
     let curK = expandByCopyNoOffset(current, k);
     let tgtK = expandByCopyNoOffset(target, k);
-    normalizeTotal(curK);
-    normalizeTotal(tgtK);
+    // Do not renormalize duplicated contours here: duplication is only a
+    // temporary topology match. Scaling them changes the very first frame
+    // and causes a visible size flash before the morph even begins.
     curK = reorderByAssignment(curK, tgtK);
     const alignedTgt = tgtK.map((t, i) => alignIndex(curK[i], t));
 
