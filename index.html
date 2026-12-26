@@ -1346,14 +1346,13 @@
   async function goBlob(){
     stopAuto();
     exitEdit();
-    transitioning = false;
-    transitionQueue = [];
     mode = "blob";
     currentName = "blob";
     pushHistory("blob");
-    setBusy(false);
-    setOk();
-    start();
+    transitioning = true;
+    queueTransitionSteps([makePerfectCircleSets()[0]]);
+    setBusy(true);
+    runNextTransitionStep();
   }
 
   async function applyShape(name, { keepAuto = false } = {}){
