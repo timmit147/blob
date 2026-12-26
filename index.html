@@ -1001,12 +1001,15 @@
   function queueTransitionSteps(targetSets){
     const tgt = applySpread(deepCopy(targetSets));
     normalizeTotal(tgt);
-    if(currentSets.length === 1 && tgt.length === 1){
-      transitionQueue = [{ sets: tgt, ms: MS_DIRECT, meta: { type: "same", k: 1 } }];
-      return;
-    }
-    const circle = makePerfectCircleSets();
-    transitionQueue = [buildPlan(currentSets, circle), buildPlan(circle, tgt)];
+    // Always pass through one rounded, organic intermediate. This prevents
+    // a direct point-to-point jump between very different outlines (for example
+    // cat -> dog) from folding the contour over itself.
+    const softBlob = makePerfectCircleSets();
+    const first = buildPlan(currentSets, softBlob);
+    const second = buildPlan(softBlob, tgt);
+    first.ms = Math.max(first.ms, 2200);
+    second.ms = Math.max(second.ms, 2200);
+    transitionQueue = [first, second];
   }
 
   function runNextTransitionStep(){
