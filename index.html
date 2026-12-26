@@ -46,9 +46,9 @@
       background:rgba(255,255,255,.35);
       transition:background 200ms ease;
     }
-    #voiceStatus{
-      white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
-    }
+    #voiceStatus{display:none}
+    #voicePill{padding:9px;border-radius:50%;min-width:28px;min-height:28px;justify-content:center}
+    #voicePill .dot{width:9px;height:9px;flex-basis:9px}
     #voiceTranscript{
       display:none;
       max-width:min(620px,92vw);
@@ -627,7 +627,7 @@
 
     setVoiceStatus(`Heard: "${command}"`);
 
-    if(command === "blob"){ await goBlob(); setOk(); setVoiceStatus("Showing: blob"); return; }
+    if(command === "blob"){ await goBlob(); setOk();  return; }
     if(command === "random"){ await randomExisting(); setOk(); setVoiceStatus(`Showing: ${currentName}`); return; }
     if(command === "randomize"){ startAuto(); setOk(); setVoiceStatus("Randomizing every 5s"); return; }
     if(command === "stoprandom"){ stopAuto(); setOk(); setVoiceStatus("Stopped randomize"); return; }
@@ -770,14 +770,14 @@
         isListening = false;
         voiceBlocked = true;
         voicePill.classList.remove("listening");
-        setVoiceStatus("Mic blocked — allow microphone access and tap anywhere");
+        
         bindUnlock();
       } else if(event.error === "no-speech" || event.error === "aborted"){
         // Keep silent; onend will handle restart if needed
       } else {
         isListening = false;
         voicePill.classList.remove("listening");
-        setVoiceStatus("Tap anywhere to start voice");
+        
         bindUnlock();
       }
     };
