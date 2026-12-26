@@ -594,8 +594,10 @@
         let prefix = word.length > phrase.length && word.startsWith(phrase) && phrase.length >= 3;
         if(prefix) distance = 0;
         const similarity = 1 - distance / Math.max(word.length, phrase.length);
-        const allowed = Math.max(word.length, phrase.length) >= 8 ? 2 : 1;
-        if(!prefix && (distance > allowed || similarity < 0.68)) continue;
+        // Keep typo tolerance conservative: broad fuzzy matching can turn
+        // unrelated speech into a different, seemingly random shape.
+        const allowed = Math.max(word.length, phrase.length) >= 8 ? 1 : 1;
+        if(!prefix && (distance > allowed || similarity < 0.8)) continue;
         const score = (prefix ? 1.02 : similarity) + Math.min(phrase.length,12) * 0.001;
         if(!best || score > best.score){
           best = {value:c.value,score,position:wordMatch.index};
@@ -609,7 +611,17 @@
   }
 
   async function runVoiceCommand(transcript){
-    const command = findShapeInTranscript(transcript) || normalizeVoiceCommand(transcript);
+    const matchedShape = findShapeInTranscript(transcript);
+    const normalized = normalizeVoiceCommand(transcript);
+    const controlCommands = new Set([
+      "blob","random","randomize","stoprandom","previous","copy","export",
+      "edit","drag","zoom in","zoom out","rotate left","rotate right"
+    ]);
+    const isParameterCommand = /^(zoom|rotate|spread|backblob|handles)\\s+[-+\\w.]+$/i.test(normalized);
+    // Never turn an unknown spoken word into an arbitrary shape request.
+    // Shapes must match the known catalogue; non-shape commands must be explicit.
+    if(!matchedShape && !controlCommands.has(normalized) && !isParameterCommand && !isCssColor(normalized)) return;
+    const command = matchedShape || normalized;
     if(!command) return;
     const now = Date.now();
     if(command === lastVoiceCommand && now - lastVoiceCommandAt < 1200) return;
