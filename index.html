@@ -495,7 +495,7 @@
         const word = token[0].toLowerCase();
         if(word.length < 3) continue;
         const distance = voiceEditDistance(word, selected.replace(/\s+/g,""));
-        const score = 1 - distance / Math.max(word.length, selected.replace(/\\s+/g,"").length);
+        const score = 1 - distance / Math.max(word.length, selected.replace(/\s+/g,"").length);
         if(!best || score > best.score) best = {start:token.index,end:token.index + token[0].length,score};
       }
       if(best && best.score >= 0.35) range = best;
