@@ -236,7 +236,7 @@
   const panLayer = document.getElementById("panLayer");
   const hint = document.getElementById("hint");
 
-  let fillColor = "#ffffff";
+  let fillColor = "#ff4fa3";
   let rotationDeg = 0;
   let mode = "blob";
   let raf = null;
@@ -1015,31 +1015,33 @@
     if(isEditing) updateEditHandles();
   }
 
-  // Crossfade two independent shape layers instead of forcing unrelated
-  // outlines to share point correspondence. This avoids folds and spikes.
+  // Interpolate aligned contour geometry directly: no opacity swap or flash.
   function beginMorph(nextSets, ms, meta){
-    ensurePaths(currentSets.length);
-    while(transitionGroup.firstChild) transitionGroup.removeChild(transitionGroup.firstChild);
-    toSets = deepCopy(nextSets);
-    for(let i = 0; i < toSets.length; i++){
-      const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
-      p.setAttribute("d", toSmoothPath(toSets[i]));
-      p.setAttribute("fill", fillColor);
-      p.setAttribute("opacity", "0");
-      transitionGroup.appendChild(p);
-    }
+    const plan = buildPlan(currentSets, nextSets);
+    fromSets = deepCopy(currentSets);
+    toSets = deepCopy(plan.sets);
+    morphMeta = meta || plan.meta || { type: "same" };
     morphStart = performance.now();
-    morphDur = Math.max(850, ms || 1350);
+    morphDur = Math.max(1000, ms || plan.ms || MS_DIRECT);
     morphing = true;
-    morphMeta = { type: "crossfade", k: Math.max(currentSets.length, toSets.length) };
+    ensurePaths(Math.max(fromSets.length, toSets.length));
+    for(const p of group.children) p.setAttribute("opacity", "1");
     setBusy(true);
     start();
   }
 
-  function applyMorphOpacities(tt){
-    const fade = tt * tt * (3 - 2 * tt);
-    for(const p of group.children) p.setAttribute("opacity", String(1 - fade));
-    for(const p of transitionGroup.children) p.setAttribute("opacity", String(fade));
+  function applyMorphGeometry(tt){
+    const e = easeInOut(tt);
+    const k = Math.max(fromSets.length, toSets.length);
+    ensurePaths(k);
+    currentSets = fromSets.map((a, si) => {
+      const b = toSets[si] || a;
+      const out = new Array(POINTS);
+      for(let i = 0; i < POINTS; i++){
+        out[i] = { x: lerp(a[i].x, b[i].x, e), y: lerp(a[i].y, b[i].y, e) };
+      }
+      return out;
+    });
   }
 
   function start(){
@@ -1069,14 +1071,20 @@
 
     if(morphing){
       const tt = Math.min(1, (now - morphStart) / morphDur);
-      applyMorphOpacities(tt);
+      applyMorphGeometry(tt);
       if(tt >= 1){
         morphing = false;
-        currentSets = deepCopy(toSets);
-        while(transitionGroup.firstChild) transitionGroup.removeChild(transitionGroup.firstChild);
-        ensurePaths(currentSets.length);
-        for(const p of group.children) p.setAttribute("opacity", "1");
+        if(morphMeta && morphMeta.type === "combine" && morphMeta.targetSingleSets){
+          currentSets = deepCopy(morphMeta.targetSingleSets);
+        } else if(morphMeta && morphMeta.type === "split" && morphMeta.targetSets){
+          currentSets = deepCopy(morphMeta.targetSets);
+        } else {
+          currentSets = deepCopy(toSets);
+        }
+        fromSets = null;
+        toSets = deepCopy(currentSets);
         morphMeta = null;
+        ensurePaths(currentSets.length);
         setBusy(false);
         setOk();
         if(transitioning) runNextTransitionStep();
@@ -1153,7 +1161,9 @@
       return;
     }
     const step = transitionQueue.shift();
-    beginMorph(step.target, 1350, { type: "crossfade" });
+    const plan = buildPlan(currentSets, step.target);
+    const meta = Object.assign({}, plan.meta || {}, { targetSets: deepCopy(step.target) });
+    beginMorph(step.target, plan.ms || MS_DIRECT, meta);
   }
 
   async function morphToTargetWithRules(targetSets){
