@@ -2,123 +2,78 @@
 <html lang="en">
 <head>
   <meta charset="utf-8"/>
-  <meta name="viewport" content="width=device-width,initial-scale=1"/>
-  <title>Blob → Shape</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Blob → Shape (Voice Only)</title>
   <style>
     :root{
       --bg:#0b0f19;
       --fg:#e9eefc;
       --muted:rgba(233,238,252,.68);
       --ui:rgba(255,255,255,.08);
-      --ui-b:rgba(255,255,255,.14)
+      --ui-b:rgba(255,255,255,.14);
     }
     html,body{height:100%;margin:0}
     body{
       background:radial-gradient(1200px 700px at 50% 40%,#151d33 0%,var(--bg) 60%,#070a12 100%);
       font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;
       color:var(--fg);
-      overflow:hidden
+      overflow:hidden;
     }
-    .stage{ position:fixed;inset:0;display:grid;place-items:center;pointer-events:none }
-    svg{ width:100vw;height:100vh;display:block; filter:drop-shadow(0 18px 40px rgba(0,0,0,.55)) }
+    .stage{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none}
+    svg{width:100vw;height:100vh;display:block;filter:drop-shadow(0 18px 40px rgba(0,0,0,.55))}
+
+    /* Voice-only pulsing status pill */
     .bottom{
       position:fixed;left:50%;bottom:22px;transform:translateX(-50%);
-      width:min(820px,92vw);
-      pointer-events:auto;z-index:20;
-      display:flex;gap:10px;align-items:center;
+      width:min(520px,92vw);
+      pointer-events:none;z-index:20;
+      display:flex;justify-content:center;align-items:center;
     }
-    .bottom input{
-      width:100%;
-      padding:14px 16px;
-      border-radius:14px;
+    #voicePill{
+      display:inline-flex;align-items:center;gap:10px;
+      padding:10px 18px;border-radius:999px;
       border:1px solid var(--ui-b);
-      background:var(--ui);
-      color:var(--fg);
-      outline:none;
-      font-size:16px;
-      transition:border-color 200ms ease,box-shadow 200ms ease
+      background:rgba(10,14,25,.72);
+      backdrop-filter:blur(10px);
+      -webkit-backdrop-filter:blur(10px);
+      color:var(--fg);font-size:14px;
+      max-width:100%;
+      box-sizing:border-box;
+      transition:border-color 200ms ease,box-shadow 200ms ease;
     }
-    .bottom input.ok{border-color:rgba(255,255,255,.55)}
-    .bottom input.err{
+    #voicePill .dot{
+      width:10px;height:10px;border-radius:50%;flex:0 0 10px;
+      background:rgba(255,255,255,.35);
+      transition:background 200ms ease;
+    }
+    #voiceStatus{
+      white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+    }
+    #voicePill.listening{
+      border-color:rgba(100,230,160,.65);
+      box-shadow:0 0 0 3px rgba(60,190,120,.14);
+    }
+    #voicePill.listening .dot{
+      background:#5ee6a0;
+      animation:pulse 1.1s ease-in-out infinite;
+    }
+    #voicePill.ok{border-color:rgba(255,255,255,.55)}
+    #voicePill.err{
       border-color:rgba(255,120,120,.75);
-      box-shadow:0 0 0 3px rgba(255,120,120,.18)
+      box-shadow:0 0 0 3px rgba(255,120,120,.18);
     }
-    .bottom input.busy{
-      border-color:rgba(255,255,255,.85);
-      animation:pulse 900ms ease-in-out infinite
-    }
+    #voicePill.busy{border-color:rgba(255,255,255,.85)}
+
     @keyframes pulse{
-      0%,100%{box-shadow:0 0 0 0 rgba(255,255,255,.0)}
-      50%{box-shadow:0 0 0 6px rgba(255,255,255,.18)}
+      0%,100%{transform:scale(1);box-shadow:0 0 0 0 rgba(94,230,160,.45)}
+      50%{transform:scale(1.12);box-shadow:0 0 0 6px rgba(94,230,160,0)}
     }
+
     #shapeGroup{transform-origin:0 0}
     svg path{transition:fill 600ms ease}
-    .infoBtn{
-      position:fixed;top:14px;right:14px;
-      width:38px;height:38px;border-radius:12px;
-      border:1px solid rgba(0,0,0,.18);
-      background:#d9d9d9;color:#000;
-      display:grid;place-items:center;
-      cursor:pointer;pointer-events:auto;
-      font-weight:800;z-index:80
-    }
-    .infoBtn:hover{background:#e6e6e6}
-    .modal{
-      position:fixed;inset:0;background:rgba(0,0,0,.55);
-      display:none;align-items:center;justify-content:center;
-      pointer-events:auto;z-index:90
-    }
-    .modal.open{display:flex}
-    .card{
-      width:min(980px,92vw);
-      background:rgba(10,14,25,.95);
-      border:1px solid var(--ui-b);
-      border-radius:16px;
-      padding:16px;
-      box-shadow:0 18px 60px rgba(0,0,0,.6)
-    }
-    .card h3{margin:0 0 10px;font-size:16px}
-    .card p{margin:8px 0;color:var(--muted);font-size:14px;line-height:1.45}
-    .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
-    .box{
-      border:1px solid rgba(255,255,255,.10);
-      background:rgba(255,255,255,.05);
-      border-radius:12px;
-      padding:10px;
-      min-height:120px
-    }
-    .box h4{margin:0 0 8px;font-size:14px;color:var(--fg)}
-    .list{
-      margin:0;padding-left:18px;
-      color:var(--muted);
-      font-size:14px;
-      line-height:1.55
-    }
-    .list li{margin:0 0 8px 0}
-    #shapeList{ max-height:220px; overflow-y:auto; padding-right:10px; }
-    #shapeList::-webkit-scrollbar{width:10px}
-    #shapeList::-webkit-scrollbar-thumb{ background:rgba(255,255,255,.16); border-radius:10px }
-    code{
-      background:rgba(255,255,255,.08);
-      border:1px solid rgba(255,255,255,.12);
-      padding:2px 6px;border-radius:8px;
-      color:var(--fg);
-      font-size:13px
-    }
-    .actions{display:flex;justify-content:flex-end;margin-top:12px}
-    .btn{
-      border:1px solid var(--ui-b);
-      background:var(--ui);
-      color:var(--fg);
-      border-radius:12px;
-      padding:10px 12px;
-      font-size:14px;
-      cursor:pointer
-    }
-    .btn:hover{background:rgba(255,255,255,.12)}
+
     #editLayer{display:none}
     body.editing #editLayer{display:block}
-
     .handle{cursor:grab;pointer-events:auto}
     .handle:active{cursor:grabbing}
     .handleOutline{fill:rgba(0,0,0,.28)}
@@ -131,11 +86,10 @@
       z-index:10;
       background:transparent;
       display:none;
-      touch-action:none
+      touch-action:none;
     }
     .fullscreen.on{display:block}
 
-    /* edit instruction toast */
     .hint{
       position:fixed;
       left:14px;bottom:74px;
@@ -147,24 +101,25 @@
       font-size:13px;
       pointer-events:none;
       z-index:30;
-      backdrop-filter: blur(6px);
+      backdrop-filter:blur(6px);
     }
   </style>
 </head>
 
 <body>
-  <button class="infoBtn" id="infoBtn" aria-label="Info">i</button>
+  <!-- Pan/drag overlay -->
   <div class="fullscreen" id="panLayer"></div>
+
+  <!-- Edit mode hint toast -->
   <div class="hint" id="hint" style="display:none">
     Edit mode: drag handles • Click outline to add a handle • Shift+Click removes a handle
   </div>
 
+  <!-- Main SVG morph stage -->
   <div class="stage">
     <svg id="svgRoot" viewBox="-220 -220 440 440" xmlns="http://www.w3.org/2000/svg">
       <g id="world">
-        <!-- NEW: optional "blob behind" layer -->
         <g id="backGroup"></g>
-
         <g id="shapeGroup"></g>
         <g id="editLayer"></g>
       </g>
@@ -172,59 +127,52 @@
     </svg>
   </div>
 
+  <!-- Voice-only pulsing status pill (no input box, no button) -->
   <div class="bottom">
-    <input id="cmd" placeholder="Enter: shape | blob | random | randomize | stoprandom | previous | drag | zoom 10 | spread 30 | backblob on | handles 90"
-      autocomplete="off" spellcheck="false"/>
-  </div>
-
-  <div class="modal" id="modal" role="dialog" aria-modal="true">
-    <div class="card">
-      <h3>Info</h3>
-      <p>Enter runs. Empty + Enter goes to <code>blob</code>. <code>randomize</code> changes every 5s.</p>
-
-      <div class="grid">
-        <div class="box">
-          <h4>Commands</h4>
-          <ul class="list">
-            <li><code>blob</code></li>
-            <li><code>random</code></li>
-            <li><code>randomize</code> — every 5s</li>
-            <li><code>stoprandom</code></li>
-            <li><code>previous</code></li>
-            <li><code>drag</code></li>
-            <li><code>zoom 10</code> / <code>zoom -10</code> / <code>zoom 150</code></li>
-            <li><code>spread 0..200</code> — space between multi-shapes</li>
-            <li><code>backblob on</code> / <code>backblob off</code> / <code>backblob 0.2</code> (opacity)</li>
-            <li><code>edit</code></li>
-            <li><code>handles 72</code> — handle density</li>
-            <li><code>copy</code></li>
-            <li><code>export</code></li>
-          </ul>
-        </div>
-        <div class="box">
-          <h4>Shapes list</h4>
-          <ul class="list" id="shapeList"></ul>
-        </div>
-      </div>
-
-      <div class="actions">
-        <button class="btn" id="closeBtn">Close</button>
-      </div>
+    <div id="voicePill" aria-live="polite">
+      <span class="dot" aria-hidden="true"></span>
+      <span id="voiceStatus">Starting microphone…</span>
     </div>
   </div>
 
 <script>
 (() => {
   const TAU = Math.PI * 2;
-  const lerp = (a,b,t) => a + (b-a)*t;
+  const lerp = (a, b, t) => a + (b - a) * t;
   const fmt = n => Number(n).toFixed(3);
 
   const SHAPES = [
-    "circle","oval","triangle","square","rectangle","diamond","pentagon","hexagon","star","heart",
-    "lightning bolt","plus","cross","check","close","menu","search","home","user","play","pause","stop",
-    "download","upload","arrow up","arrow right","chevron","capsule","drop","trapezoid","parallelogram",
-    "settings","notification","netherlands"
+    "circle","oval","square","rectangle","triangle","diamond","pentagon","hexagon",
+    "star","heart","lightning bolt","plus","cross","check","close","home",
+    "play","pause","arrow up","arrow right","chevron","drop","trapezoid",
+    "parallelogram","capsule","spiral","leaf","mustache","guitar","plane"
   ];
+
+  // Built-in SVG paths so every shape works standalone without external shapes/*.svg files
+  const BUILTIN_PATHS = {
+    "star": "M 0 -130 L 32 -42 L 125 -40 L 51 16 L 78 106 L 0 52 L -78 106 L -51 16 L -125 -40 L -32 -42 Z",
+    "heart": "M 0 112 C -42 78 -124 22 -124 -42 C -124 -90 -86 -118 -46 -118 C -20 -118 -4 -102 0 -86 C 4 -102 20 -118 46 -118 C 86 -118 124 -90 124 -42 C 124 22 42 78 0 112 Z",
+    "lightning-bolt": "M 18 -134 L -78 12 L -8 12 L -28 134 L 82 -18 L 10 -18 Z",
+    "plus": "M -34 -120 L 34 -120 L 34 -34 L 120 -34 L 120 34 L 34 34 L 34 120 L -34 120 L -34 34 L -120 34 L -120 -34 L -34 -34 Z",
+    "cross": "M -34 -120 L 34 -120 L 34 -34 L 120 -34 L 120 34 L 34 34 L 34 120 L -34 120 L -34 34 L -120 34 L -120 -34 L -34 -34 Z",
+    "check": "M -118 8 L -78 -32 L -28 18 L 78 -92 L 118 -52 L -28 96 Z",
+    "close": "M -92 -122 L 0 -30 L 92 -122 L 122 -92 L 30 0 L 122 92 L 92 122 L 0 30 L -92 122 L -122 92 L -30 0 L -122 -92 Z",
+    "home": "M 0 -122 L 124 -12 L 92 -12 L 92 114 L 26 114 L 26 36 L -26 36 L -26 114 L -92 114 L -92 -12 L -124 -12 Z",
+    "play": "M -84 -118 L 114 0 L -84 118 Z",
+    "pause": "M -98 -116 L -26 -116 L -26 116 L -98 116 Z M 26 -116 L 98 -116 L 98 116 L 26 116 Z",
+    "arrow-up": "M 0 -128 L 112 -14 L 46 -14 L 46 124 L -46 124 L -46 -14 L -112 -14 Z",
+    "arrow-right": "M 128 0 L 14 -112 L 14 -46 L -124 -46 L -124 46 L 14 46 L 14 112 Z",
+    "chevron": "M -118 -64 L -78 -104 L 0 -26 L 78 -104 L 118 -64 L 0 56 Z",
+    "drop": "M 0 -132 C 42 -66 104 -14 104 42 C 104 98 58 134 0 134 C -58 134 -104 98 -104 42 C -104 -14 -42 -66 0 -132 Z",
+    "trapezoid": "M -74 -96 L 74 -96 L 130 96 L -130 96 Z",
+    "parallelogram": "M -68 -90 L 134 -90 L 68 90 L -134 90 Z",
+    "capsule": "M -68 -74 L 68 -74 C 108 -74 142 -40 142 0 C 142 40 108 74 68 74 L -68 74 C -108 74 -142 40 -142 0 C -142 -40 -108 -74 -68 -74 Z",
+    "spiral": "M 0 -12 C 14 -12 22 0 18 16 C 12 36 -14 42 -32 30 C -58 14 -60 -28 -38 -54 C -10 -86 48 -84 78 -50 C 116 -6 108 70 60 106 C 4 146 -80 132 -118 74 C -152 22 -140 -52 -96 -96 C -68 -124 -28 -134 12 -128 C 22 -126 20 -106 8 -108 C -26 -112 -58 -104 -82 -80 C -118 -44 -128 18 -100 62 C -68 110 2 122 48 88 C 86 60 94 -4 62 -38 C 38 -64 -4 -66 -24 -40 C -40 -22 -38 6 -20 16 C -10 22 2 18 4 8 C 6 2 2 -2 0 -12 Z",
+    "leaf": "M 0 -130 C 66 -88 108 -22 100 44 C 92 94 52 118 8 122 L 8 136 L -8 136 L -8 122 C -52 118 -92 94 -100 44 C -108 -22 -66 -88 0 -130 Z",
+    "mustache": "M 0 -12 C 26 -42 74 -48 104 -18 C 122 0 142 0 146 -22 C 154 20 124 52 84 48 C 46 44 18 20 0 8 C -18 20 -46 44 -84 48 C -124 52 -154 20 -146 -22 C -142 0 -122 0 -104 -18 C -74 -48 -26 -42 0 -12 Z",
+    "guitar": "M -14 -136 L 14 -136 L 18 -120 L 14 -104 L 14 -36 C 48 -32 76 -8 76 26 C 76 48 64 62 56 72 C 70 86 82 106 72 126 C 58 144 30 142 0 142 C -30 142 -58 144 -72 126 C -82 106 -70 86 -56 72 C -64 62 -76 48 -76 26 C -76 -8 -48 -32 -14 -36 L -14 -104 L -18 -120 Z",
+    "plane": "M 0 -134 L 18 -96 L 18 -32 L 130 34 L 130 56 L 18 18 L 18 82 L 54 110 L 54 128 L 0 112 L -54 128 L -54 110 L -18 82 L -18 18 L -130 56 L -130 34 L -18 -32 L -18 -96 Z"
+  };
 
   const POINTS = 720;
   const BASE_R = 140;
@@ -233,22 +181,16 @@
   const MS_DIRECT = 2600;
   const MS_MIX = 3200;
   const MS_ZOOM = 900;
-
   const BLOB_CTRL = 28;
-
-  // Illustrator-ish edit feel
   const EDIT_SOFT_RADIUS = 28;
   const EDIT_SOFT_POWER = 2.2;
 
-  // === NEW: multi-shape spacing control (in SVG units) ===
-  let spread = 48; // default spacing amount
-
-  // === NEW: "blob behind" (user asked: "add blob on the back") ===
-let backBlobEnabled = false;
-let backBlobOpacity = 0;
-  const BACK_MS = 18; // wobble speed
-  const BACK_SCALE = 1.18; // bigger than main
-  const BACK_OFFSET = {x: 0, y: 6};
+  let spread = 48;
+  let backBlobEnabled = false;
+  let backBlobOpacity = 0;
+  const BACK_MS = 18;
+  const BACK_SCALE = 1.18;
+  const BACK_OFFSET = { x: 0, y: 6 };
 
   const svgRoot = document.getElementById("svgRoot");
   const world = document.getElementById("world");
@@ -257,72 +199,22 @@ let backBlobOpacity = 0;
   const editLayer = document.getElementById("editLayer");
   const measureGroup = document.getElementById("measureGroup");
 
-  const cmd = document.getElementById("cmd");
-  const infoBtn = document.getElementById("infoBtn");
-  const modal = document.getElementById("modal");
-  const closeBtn = document.getElementById("closeBtn");
-  const shapeListEl = document.getElementById("shapeList");
+  const voicePill = document.getElementById("voicePill");
+  const voiceStatus = document.getElementById("voiceStatus");
   const panLayer = document.getElementById("panLayer");
   const hint = document.getElementById("hint");
-
-  SHAPES.forEach(s => {
-    const li = document.createElement("li");
-    li.textContent = s;
-    shapeListEl.appendChild(li);
-  });
 
   let fillColor = "#ffffff";
   let rotationDeg = 0;
   let mode = "blob";
   let raf = null;
 
-  let morphing=false, morphStart=0, morphDur=MS_DIRECT;
-  let fromSets=null, toSets=null;
-  let morphMeta=null; // {type:'split'|'combine'|'same', k, targetSingleSets}
-
-  let currentSets=[makeCirclePoints(BASE_R)];
-  let currentName="blob";
-
-  let zoomPct=55;
-
-  // move shape slightly up (so input field has room)
-  let panX=0;
-  let panY=-42;
-
-  let zoomAnim=null;
-
-  let dragEnabled=false, dragging=false;
-  let panStart=null;
-  let pointerStart=null;
-
-  let autoTimer=null, autoRunning=false;
-
-  let history=["blob"];
-
-  // === NEW: transition queue (for "circle in between") ===
-  let transitionQueue = [];
-  let transitioning = false;
-
-  let isEditing = false;
-
-  // ===== easing =====
-  function easeInOut(t){
-    return t<.5 ? 4*t*t*t : 1 - Math.pow(-2*t+2,3)/2;
-  }
-  function easeOut(t){
-    return 1 - Math.pow(1-t,3);
-  }
-
-  function setBusy(on){ cmd.classList.toggle("busy", !!on); }
-  function setOk(){ cmd.classList.remove("err"); cmd.classList.add("ok"); }
-  function setErr(){
-    cmd.classList.remove("ok");
-    cmd.classList.add("err");
-    setTimeout(() => cmd.classList.remove("err"), 900);
-  }
+  let morphing = false, morphStart = 0, morphDur = MS_DIRECT;
+  let fromSets = null, toSets = null;
+  let morphMeta = null;
 
   function updateWorld(){
-    const s = zoomPct/100;
+    const s = zoomPct / 100;
     world.setAttribute("transform", `translate(${fmt(panX)} ${fmt(panY)}) scale(${fmt(s)})`);
   }
 
@@ -331,6 +223,7 @@ let backBlobOpacity = 0;
     zoomAnim = { start: performance.now(), from: zoomPct, to: target };
     start();
   }
+
   function setZoom(val){
     let n = Number(val);
     if(!Number.isFinite(n)) return;
@@ -339,295 +232,531 @@ let backBlobOpacity = 0;
   }
 
   function makeCirclePoints(r){
-    const pts=[];
-    for(let i=0;i<POINTS;i++){
-      const th=i/POINTS*TAU;
-      pts.push({x:r*Math.cos(th), y:r*Math.sin(th)});
+    const pts = [];
+    for(let i = 0; i < POINTS; i++){
+      const th = i / POINTS * TAU;
+      pts.push({ x: r * Math.cos(th), y: r * Math.sin(th) });
     }
     return pts;
   }
+
   function makeEllipsePoints(rx, ry){
-    const pts=[];
-    for(let i=0;i<POINTS;i++){
-      const th=i/POINTS*TAU;
-      pts.push({x:rx*Math.cos(th), y:ry*Math.sin(th)});
+    const pts = [];
+    for(let i = 0; i < POINTS; i++){
+      const th = i / POINTS * TAU;
+      pts.push({ x: rx * Math.cos(th), y: ry * Math.sin(th) });
     }
     return pts;
   }
+
   function makeRegularPolygonPoints(sides, radius){
-    const pts=[];
-    for(let i=0;i<POINTS;i++){
-      const th=i/POINTS*TAU;
+    const pts = [];
+    for(let i = 0; i < POINTS; i++){
+      const th = i / POINTS * TAU;
       const a = ((th % TAU) + TAU) % TAU;
       const step = TAU / sides;
       const k = Math.floor(a / step);
-      const a0 = k*step, a1 = (k+1)*step;
+      const a0 = k * step, a1 = (k + 1) * step;
       const m = (a - a0) / (a1 - a0);
-      const v0 = {x: Math.cos(a0)*radius, y: Math.sin(a0)*radius};
-      const v1 = {x: Math.cos(a1)*radius, y: Math.sin(a1)*radius};
-      pts.push({x: lerp(v0.x,v1.x,m), y: lerp(v0.y,v1.y,m)});
+      const v0 = { x: Math.cos(a0) * radius, y: Math.sin(a0) * radius };
+      const v1 = { x: Math.cos(a1) * radius, y: Math.sin(a1) * radius };
+      pts.push({ x: lerp(v0.x, v1.x, m), y: lerp(v0.y, v1.y, m) });
     }
     return pts;
   }
+
   function makeDiamondPoints(radius){
-    const pts=[];
-    for(let i=0;i<POINTS;i++){
-      const th=i/POINTS*TAU;
-      const x=Math.cos(th), y=Math.sin(th);
-      const s = 1/(Math.abs(x)+Math.abs(y));
-      pts.push({x:x*s*radius, y:y*s*radius});
+    const pts = [];
+    for(let i = 0; i < POINTS; i++){
+      const th = i / POINTS * TAU;
+      const x = Math.cos(th), y = Math.sin(th);
+      const s = 1 / (Math.abs(x) + Math.abs(y));
+      pts.push({ x: x * s * radius, y: y * s * radius });
     }
     return pts;
   }
 
   function centroid(pts){
-    let cx=0, cy=0;
-    for(const p of pts){ cx+=p.x; cy+=p.y; }
-    return {x:cx/pts.length, y:cy/pts.length};
+    let cx = 0, cy = 0;
+    for(const p of pts){ cx += p.x; cy += p.y; }
+    return { x: cx / pts.length, y: cy / pts.length };
   }
+
   function polygonArea(pts){
-    let a=0;
-    for(let i=0;i<pts.length;i++){
-      const p=pts[i], q=pts[(i+1)%pts.length];
-      a += p.x*q.y - q.x*p.y;
+    let a = 0;
+    for(let i = 0; i < pts.length; i++){
+      const p = pts[i], q = pts[(i + 1) % pts.length];
+      a += p.x * q.y - q.x * p.y;
     }
-    return a * .5;
+    return a * 0.5;
   }
+
   function totalAreaAbs(sets){
-    let sum=0;
+    let sum = 0;
     for(const pts of sets) sum += Math.abs(polygonArea(pts));
     return sum;
   }
 
   function stabilizeCenter(sets){
-    let cx=0, cy=0, count=0;
+    let cx = 0, cy = 0, count = 0;
     for(const pts of sets) for(const p of pts){
-      cx+=p.x; cy+=p.y; count++;
+      cx += p.x; cy += p.y; count++;
     }
-    cx/=count; cy/=count;
+    cx /= count; cy /= count;
     for(const pts of sets) for(const p of pts){
-      p.x-=cx; p.y-=cy;
-    }
-  }
-  function scaleSets(sets,s){
-    for(const pts of sets) for(const p of pts){
-      p.x*=s; p.y*=s;
+      p.x -= cx; p.y -= cy;
     }
   }
+
+  function scaleSets(sets, s){
+    for(const pts of sets) for(const p of pts){
+      p.x *= s; p.y *= s;
+    }
+  }
+
   function normalizeTotal(sets){
     stabilizeCenter(sets);
     const a = totalAreaAbs(sets);
-    const s = a>1e-6 ? Math.sqrt(TARGET_TOTAL_AREA/a) : 1;
-    scaleSets(sets,s);
+    const s = a > 1e-6 ? Math.sqrt(TARGET_TOTAL_AREA / a) : 1;
+    scaleSets(sets, s);
     stabilizeCenter(sets);
   }
 
-  // === NEW: spread multi sets outward/inward around overall centroid ===
   function applySpread(sets){
     if(sets.length <= 1) return sets;
-    // overall centroid of centroids
     const cs = sets.map(centroid);
-    let ocx=0, ocy=0;
+    let ocx = 0, ocy = 0;
     for(const c of cs){ ocx += c.x; ocy += c.y; }
-    ocx/=cs.length; ocy/=cs.length;
+    ocx /= cs.length; ocy /= cs.length;
 
     const out = sets.map((pts, i) => {
       const c = cs[i];
       let vx = c.x - ocx;
       let vy = c.y - ocy;
-      const len = Math.hypot(vx,vy) || 1;
-      vx/=len; vy/=len;
-
-      // shift amount (spread can be negative if you ever want)
+      const len = Math.hypot(vx, vy) || 1;
+      vx /= len; vy /= len;
       const dx = vx * spread;
       const dy = vy * spread;
-
-      return pts.map(p => ({x: p.x + dx, y: p.y + dy}));
+      return pts.map(p => ({ x: p.x + dx, y: p.y + dy }));
     });
-
-    // keep size/center stable after shifting
     normalizeTotal(out);
     return out;
   }
 
   function toSmoothPath(pts){
-    const n=pts.length, p=i=>pts[(i+n)%n];
-    let d="";
-    for(let i=0;i<n;i++){
-      const p0=p(i-1), p1=p(i), p2=p(i+1), p3=p(i+2);
-      const c1x=p1.x+(p2.x-p0.x)/6, c1y=p1.y+(p2.y-p0.y)/6;
-      const c2x=p2.x-(p3.x-p1.x)/6, c2y=p2.y-(p3.y-p1.y)/6;
-      if(i===0) d += `M ${fmt(p1.x)} ${fmt(p1.y)} `;
+    const n = pts.length, p = i => pts[(i + n) % n];
+    let d = "";
+    for(let i = 0; i < n; i++){
+      const p0 = p(i - 1), p1 = p(i), p2 = p(i + 1), p3 = p(i + 2);
+      const c1x = p1.x + (p2.x - p0.x) / 6, c1y = p1.y + (p2.y - p0.y) / 6;
+      const c2x = p2.x - (p3.x - p1.x) / 6, c2y = p2.y - (p3.y - p1.y) / 6;
+      if(i === 0) d += `M ${fmt(p1.x)} ${fmt(p1.y)} `;
       d += `C ${fmt(c1x)} ${fmt(c1y)}, ${fmt(c2x)} ${fmt(c2y)}, ${fmt(p2.x)} ${fmt(p2.y)} `;
     }
-    return d+"Z";
+    return d + "Z";
   }
 
-  // === NEW: ensure back blob path exists ===
   function ensureBackPath(){
     while(backGroup.firstChild) backGroup.removeChild(backGroup.firstChild);
-    const p=document.createElementNS("http://www.w3.org/2000/svg","path");
+    const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
     p.setAttribute("fill", fillColor);
     p.setAttribute("opacity", String(backBlobEnabled ? backBlobOpacity : 0));
     backGroup.appendChild(p);
   }
 
   function ensurePaths(n){
-    while(group.children.length<n){
-      const p=document.createElementNS("http://www.w3.org/2000/svg","path");
+    while(group.children.length < n){
+      const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
       p.setAttribute("fill", fillColor);
-      p.setAttribute("opacity","1");
+      p.setAttribute("opacity", "1");
       group.appendChild(p);
     }
-    while(group.children.length>n) group.removeChild(group.lastChild);
-
+    while(group.children.length > n) group.removeChild(group.lastChild);
     for(const el of group.children){
       el.setAttribute("fill", fillColor);
-      el.setAttribute("opacity","1");
+      el.setAttribute("opacity", "1");
+    }
+  }
+
+  let currentSets = [makeCirclePoints(BASE_R)];
+  let currentName = "blob";
+
+  let zoomPct = 55;
+  let panX = 0;
+  let panY = -42;
+  let zoomAnim = null;
+
+  let dragEnabled = false, dragging = false;
+  let panStart = null, pointerStart = null;
+
+  let autoTimer = null, autoRunning = false;
+  let history = ["blob"];
+  let transitionQueue = [];
+  let transitioning = false;
+  let isEditing = false;
+
+  const easeInOut = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  const easeOut = t => 1 - Math.pow(1 - t, 3);
+
+  function setBusy(on){ voicePill.classList.toggle("busy", !!on); }
+  function setOk(){
+    voicePill.classList.remove("err");
+    voicePill.classList.add("ok");
+    setTimeout(() => voicePill.classList.remove("ok"), 700);
+  }
+  function setErr(){
+    voicePill.classList.remove("ok");
+    voicePill.classList.add("err");
+    setTimeout(() => voicePill.classList.remove("err"), 900);
+  }
+  /* ===== Voice Recognition (100% voice-only, auto-start + robust tap unlock) ===== */
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let recognition = null, voiceWanted = true, voiceRestartTimer = null;
+  let isListening = false, voiceBlocked = false, unlockBound = false;
+  let lastVoiceCommand = "", lastVoiceCommandAt = 0;
+
+  const VOICE_ALIASES = {
+    "plane":"plane", "airplane":"plane", "aeroplane":"plane", "plain":"plane",
+    "boeing":"plane", "boeing 767":"plane", "jet":"plane",
+    "balloon":"drop", "hot air balloon":"drop",
+    "holland":"netherlands", "the netherlands":"netherlands",
+    "hearth":"heart", "hart":"heart",
+    "kat":"cat", "doggy":"dog",
+    "lightning":"lightning bolt", "bolt":"lightning bolt", "lightning-bolt":"lightning bolt",
+    "moustache":"mustache", "plus sign":"plus", "x":"cross",
+    "go back":"previous", "undo":"previous", "back":"previous",
+    "stop random":"stoprandom", "randomise":"randomize",
+    "bigger":"zoom 20", "smaller":"zoom -20",
+    "zoom in":"zoom 25", "zoom out":"zoom -25",
+    "turn left":"rotate -45", "turn right":"rotate 45"
+  };
+
+  function setVoiceStatus(message){ voiceStatus.textContent = message; }
+
+  function normalizeVoiceCommand(transcript){
+    let s = transcript.toLowerCase().trim()
+      .replace(/[.,!?;:]+$/g, "")
+      .replace(/\s+/g, " ")
+      .replace(/^(please\s+)?(can you\s+)?(go to|switch to|change to|show me|show|display|make it|make|create|add|select|open|turn)\s+/i, "")
+      .replace(/^(a|an|the)\s+/i, "")
+      .replace(/\s+(please)$/i, "")
+      .trim();
+    return VOICE_ALIASES[s] || s;
+  }
+
+  async function runVoiceCommand(transcript){
+    const command = normalizeVoiceCommand(transcript);
+    if(!command) return;
+    const now = Date.now();
+    if(command === lastVoiceCommand && now - lastVoiceCommandAt < 1200) return;
+    lastVoiceCommand = command;
+    lastVoiceCommandAt = now;
+
+    setVoiceStatus(`Heard: "${command}"`);
+
+    if(command === "blob"){ await goBlob(); setOk(); setVoiceStatus("Showing: blob"); return; }
+    if(command === "random"){ await randomExisting(); setOk(); setVoiceStatus(`Showing: ${currentName}`); return; }
+    if(command === "randomize"){ startAuto(); setOk(); setVoiceStatus("Randomizing every 5s"); return; }
+    if(command === "stoprandom"){ stopAuto(); setOk(); setVoiceStatus("Stopped randomize"); return; }
+    if(command === "previous"){ await previous(); setOk(); setVoiceStatus(`Showing: ${currentName}`); return; }
+    if(command === "copy"){ doCopy(); setOk(); setVoiceStatus("Copied SVG"); return; }
+    if(command === "export"){ doExport(); setOk(); setVoiceStatus("Exported shape.svg"); return; }
+    if(command === "edit"){ toggleEdit(); setOk(); setVoiceStatus(isEditing ? "Edit mode on" : "Edit mode off"); return; }
+    if(command === "drag"){ toggleDrag(); setOk(); setVoiceStatus(dragEnabled ? "Drag mode on" : "Drag mode off"); return; }
+
+    if(command.startsWith("zoom ")){ setZoom(command.slice(5).trim()); setOk(); return; }
+    if(command.startsWith("rotate ")){
+      const n = parseFloat(command.slice(7).trim());
+      if(Number.isFinite(n)) setRotation(rotationDeg + n);
+      setOk(); return;
+    }
+    if(command.startsWith("spread ")){
+      setSpread(command.slice(7).trim());
+      if(mode === "shape" && currentSets.length > 1 && !morphing && !isEditing){
+        currentSets = applySpread(deepCopy(currentSets));
+        render(); start();
+      }
+      return;
+    }
+    if(command.startsWith("backblob")){
+      setBackBlob(command.slice(8).trim());
+      render(); start();
+      return;
+    }
+    if(command.startsWith("handles ")){
+      const n = Number(command.slice(8).trim());
+      if(Number.isFinite(n)){
+        handleLimit = Math.max(12, Math.min(160, Math.floor(n)));
+        if(isEditing) rebuildHandles();
+      }
+      setOk(); return;
+    }
+    if(isCssColor(command)){
+      setFill(command);
+      setOk();
+      setVoiceStatus(`Color: ${command}`);
+      return;
+    }
+
+    await applyShape(command);
+    const failed = voicePill.classList.contains("err");
+    setVoiceStatus(failed ? `Didn't find "${command}"` : `Showing: ${command}`);
+  }
+
+  function bindUnlock(){
+    if(unlockBound) return;
+    unlockBound = true;
+    const events = ["pointerdown", "click", "touchstart", "keydown"];
+    const unlock = () => {
+      if(isListening){
+        unbindUnlock();
+        return;
+      }
+      if(!SpeechRecognition) return;
+      voiceBlocked = false;
+      voiceWanted = true;
+      ensureRecognition();
+      try{
+        recognition.start();
+      }catch(e){
+        // If already starting/running, onstart will unbind
+      }
+    };
+    window.__voiceUnlockHandler = unlock;
+    events.forEach(ev => window.addEventListener(ev, unlock, { passive: true, capture: true }));
+  }
+
+  function unbindUnlock(){
+    if(!unlockBound) return;
+    unlockBound = false;
+    const events = ["pointerdown", "click", "touchstart", "keydown"];
+    const unlock = window.__voiceUnlockHandler;
+    if(unlock){
+      events.forEach(ev => window.removeEventListener(ev, unlock, { capture: true }));
+    }
+  }
+
+  function ensureRecognition(){
+    if(recognition || !SpeechRecognition) return;
+    recognition = new SpeechRecognition();
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    recognition.lang = "en-US";
+    recognition.maxAlternatives = 3;
+
+    recognition.onstart = () => {
+      isListening = true;
+      voiceBlocked = false;
+      unbindUnlock();
+      voicePill.classList.add("listening");
+      setVoiceStatus("Listening… say a shape or command");
+    };
+
+    recognition.onresult = async event => {
+      let interimText = "";
+      for(let i = event.resultIndex; i < event.results.length; i++){
+        const res = event.results[i];
+        if(res.isFinal){
+          let chosen = res[0].transcript;
+          for(let a = 0; a < res.length; a++){
+            const alt = normalizeVoiceCommand(res[a].transcript);
+            if(VOICE_ALIASES[alt] || SHAPES.includes(alt) || BUILTIN_PATHS[alt.replace(/\s+/g, "-")]){
+              chosen = alt;
+              break;
+            }
+          }
+          await runVoiceCommand(chosen);
+        } else {
+          interimText += " " + res[0].transcript;
+        }
+      }
+      if(interimText.trim()){
+        const preview = normalizeVoiceCommand(interimText);
+        setVoiceStatus(`Hearing: ${preview}`);
+        if(SHAPES.includes(preview) || BUILTIN_PATHS[preview.replace(/\s+/g, "-")]){
+          await runVoiceCommand(preview);
+        }
+      }
+    };
+
+    recognition.onerror = event => {
+      if(event.error === "not-allowed" || event.error === "service-not-allowed"){
+        isListening = false;
+        voiceBlocked = true;
+        voicePill.classList.remove("listening");
+        setVoiceStatus("Mic blocked — allow microphone access and tap anywhere");
+        bindUnlock();
+      } else if(event.error === "no-speech" || event.error === "aborted"){
+        // Keep silent; onend will handle restart if needed
+      } else {
+        isListening = false;
+        voicePill.classList.remove("listening");
+        setVoiceStatus("Tap anywhere to start voice");
+        bindUnlock();
+      }
+    };
+
+    recognition.onend = () => {
+      isListening = false;
+      voicePill.classList.remove("listening");
+      if(voiceWanted && !voiceBlocked){
+        clearTimeout(voiceRestartTimer);
+        voiceRestartTimer = setTimeout(() => {
+          try{ recognition.start(); }catch(e){ bindUnlock(); }
+        }, 180);
+      } else {
+        bindUnlock();
+      }
+    };
+  }
+
+  function startVoice(){
+    if(!SpeechRecognition){
+      setVoiceStatus("Voice not supported here — use Chrome/Edge.");
+      return;
+    }
+    ensureRecognition();
+    voiceWanted = true;
+    bindUnlock();
+    try{
+      recognition.start();
+    }catch(e){
+      setVoiceStatus("Tap anywhere to start voice");
     }
   }
 
   function setFill(c){
-    fillColor=c;
+    fillColor = c;
     for(const el of group.children) el.setAttribute("fill", c);
     if(backGroup.firstChild) backGroup.firstChild.setAttribute("fill", c);
   }
   function setRotation(deg){
-    rotationDeg=deg;
+    rotationDeg = deg;
     group.setAttribute("transform", `rotate(${rotationDeg})`);
     backGroup.setAttribute("transform", `rotate(${rotationDeg})`);
   }
 
-  function deepCopy(sets){
-    return sets.map(pts => pts.map(p => ({x:p.x, y:p.y})));
-  }
+  const deepCopy = sets => sets.map(pts => pts.map(p => ({ x: p.x, y: p.y })));
 
   function alignIndex(cur, tgt){
-    const n=cur.length, step=18;
-    function score(shift,rev){
-      let sum=0;
-      for(let i=0;i<n;i+=step){
-        const ti = rev ? (((shift-i)%n+n)%n) : ((i+shift)%n);
-        const dx=cur[i].x - tgt[ti].x, dy=cur[i].y - tgt[ti].y;
-        sum += dx*dx + dy*dy;
+    const n = cur.length, step = 18;
+    function score(shift, rev){
+      let sum = 0;
+      for(let i = 0; i < n; i += step){
+        const ti = rev ? (((shift - i) % n + n) % n) : ((i + shift) % n);
+        const dx = cur[i].x - tgt[ti].x, dy = cur[i].y - tgt[ti].y;
+        sum += dx * dx + dy * dy;
       }
       return sum;
     }
-    const coarse=28;
-    let best={s:Infinity, sh:0, rev:false};
-    for(let sh=0; sh<n; sh+=coarse){
-      for(const rev of [false,true]){
-        const s=score(sh,rev);
-        if(s<best.s) best={s,sh,rev};
+    const coarse = 28;
+    let best = { s: Infinity, sh: 0, rev: false };
+    for(let sh = 0; sh < n; sh += coarse){
+      for(const rev of [false, true]){
+        const s = score(sh, rev);
+        if(s < best.s) best = { s, sh, rev };
       }
     }
-    for(let d=-coarse; d<=coarse; d++){
-      const sh=(best.sh+d+n)%n;
-      for(const rev of [false,true]){
-        const s=score(sh,rev);
-        if(s<best.s) best={s,sh,rev};
+    for(let d = -coarse; d <= coarse; d++){
+      const sh = (best.sh + d + n) % n;
+      for(const rev of [false, true]){
+        const s = score(sh, rev);
+        if(s < best.s) best = { s, sh, rev };
       }
     }
-    const out=new Array(n);
-    for(let i=0;i<n;i++){
-      const ti = best.rev ? (((best.sh-i)%n+n)%n) : ((i+best.sh)%n);
-      out[i] = {x:tgt[ti].x, y:tgt[ti].y};
+    const out = new Array(n);
+    for(let i = 0; i < n; i++){
+      const ti = best.rev ? (((best.sh - i) % n + n) % n) : ((i + best.sh) % n);
+      out[i] = { x: tgt[ti].x, y: tgt[ti].y };
     }
     return out;
   }
 
   function expandByCopyNoOffset(sets, k){
-    const out = sets.map(s => s.map(p=>({x:p.x,y:p.y})));
+    const out = sets.map(s => s.map(p => ({ x: p.x, y: p.y })));
     while(out.length < k){
-      let bi=0, barea=-Infinity;
-      for(let i=0;i<out.length;i++){
-        const a=Math.abs(polygonArea(out[i]));
-        if(a>barea){ barea=a; bi=i; }
+      let bi = 0, barea = -Infinity;
+      for(let i = 0; i < out.length; i++){
+        const a = Math.abs(polygonArea(out[i]));
+        if(a > barea){ barea = a; bi = i; }
       }
-      out.push(out[bi].map(p=>({x:p.x,y:p.y})));
+      out.push(out[bi].map(p => ({ x: p.x, y: p.y })));
     }
-    return out.slice(0,k);
+    return out.slice(0, k);
   }
 
-  function greedyAssign(curSets,tgtSets){
-    const curC=curSets.map(centroid), tgtC=tgtSets.map(centroid);
-    const used=new Array(curSets.length).fill(false);
-    const map=new Array(tgtSets.length).fill(0);
-    for(let j=0;j<tgtSets.length;j++){
-      let best=-1, bd=Infinity;
-      for(let i=0;i<curSets.length;i++){
+  function greedyAssign(curSets, tgtSets){
+    const curC = curSets.map(centroid), tgtC = tgtSets.map(centroid);
+    const used = new Array(curSets.length).fill(false);
+    const map = new Array(tgtSets.length).fill(0);
+    for(let j = 0; j < tgtSets.length; j++){
+      let best = -1, bd = Infinity;
+      for(let i = 0; i < curSets.length; i++){
         if(used[i]) continue;
-        const dx=curC[i].x-tgtC[j].x, dy=curC[i].y-tgtC[j].y;
-        const d=dx*dx+dy*dy;
-        if(d<bd){ bd=d; best=i; }
+        const dx = curC[i].x - tgtC[j].x, dy = curC[i].y - tgtC[j].y;
+        const d = dx * dx + dy * dy;
+        if(d < bd){ bd = d; best = i; }
       }
-      if(best<0) best=0;
-      used[best]=true;
-      map[j]=best;
+      if(best < 0) best = 0;
+      used[best] = true;
+      map[j] = best;
     }
     return map;
   }
-  function reorderByAssignment(curK,tgtK){
-    const map=greedyAssign(curK,tgtK);
-    const outCur=new Array(tgtK.length);
-    for(let j=0;j<tgtK.length;j++) outCur[j]=curK[map[j]];
-    return outCur;
+
+  function reorderByAssignment(curK, tgtK){
+    const map = greedyAssign(curK, tgtK);
+    return tgtK.map((_, j) => curK[map[j]]);
   }
 
-  // Used only when converting MULTI-set shapes into a single editable set.
   function combinedBlobFromSets(sets){
-    let cx=0, cy=0, count=0;
-    for(const s of sets) for(const p of s){
-      cx+=p.x; cy+=p.y; count++;
-    }
-    cx/=count; cy/=count;
+    let cx = 0, cy = 0, count = 0;
+    for(const s of sets) for(const p of s){ cx += p.x; cy += p.y; count++; }
+    cx /= count; cy /= count;
 
-    const rays=new Array(POINTS).fill(0);
+    const rays = new Array(POINTS).fill(0);
     for(const s of sets){
       for(const p of s){
-        const dx=p.x-cx, dy=p.y-cy;
-        const th=Math.atan2(dy,dx);
-        let i=Math.floor(((th+Math.PI)/TAU)*POINTS);
-        i=(i%POINTS+POINTS)%POINTS;
-        const r=Math.hypot(dx,dy);
-        if(r>rays[i]) rays[i]=r;
+        const dx = p.x - cx, dy = p.y - cy;
+        const th = Math.atan2(dy, dx);
+        let i = Math.floor(((th + Math.PI) / TAU) * POINTS);
+        i = (i % POINTS + POINTS) % POINTS;
+        const r = Math.hypot(dx, dy);
+        if(r > rays[i]) rays[i] = r;
       }
     }
-    for(let pass=0;pass<22;pass++){
-      const out=rays.slice();
-      for(let i=0;i<POINTS;i++){
-        const a=rays[(i-1+POINTS)%POINTS], b=rays[i], c=rays[(i+1)%POINTS];
-        out[i]=(a+2*b+c)/4;
+    for(let pass = 0; pass < 22; pass++){
+      const out = rays.slice();
+      for(let i = 0; i < POINTS; i++){
+        const a = rays[(i - 1 + POINTS) % POINTS], b = rays[i], c = rays[(i + 1) % POINTS];
+        out[i] = (a + 2 * b + c) / 4;
       }
-      for(let i=0;i<POINTS;i++) rays[i]=out[i];
+      for(let i = 0; i < POINTS; i++) rays[i] = out[i];
     }
-    const pts=[];
-    for(let i=0;i<POINTS;i++){
-      const th=i/POINTS*TAU - Math.PI;
-      const r=rays[i]||BASE_R*.2;
-      pts.push({x:cx+r*Math.cos(th), y:cy+r*Math.sin(th)});
+    const pts = [];
+    for(let i = 0; i < POINTS; i++){
+      const th = i / POINTS * TAU - Math.PI;
+      const r = rays[i] || BASE_R * 0.2;
+      pts.push({ x: cx + r * Math.cos(th), y: cy + r * Math.sin(th) });
     }
     return [pts];
   }
 
   function render(){
-    // render main shapes
     ensurePaths(currentSets.length);
-    for(let i=0;i<currentSets.length;i++){
+    for(let i = 0; i < currentSets.length; i++){
       group.children[i].setAttribute("d", toSmoothPath(currentSets[i]));
     }
 
-    // render back blob
     if(!backGroup.firstChild) ensureBackPath();
     const backPath = backGroup.firstChild;
     backPath.setAttribute("opacity", String(backBlobEnabled ? backBlobOpacity : 0));
 
-    // build a back version from current (or blob if in blob mode)
     const base = currentSets[0] || makeCirclePoints(BASE_R);
-    const wob = (performance.now()/1000) * 0.7;
+    const wob = (performance.now() / 1000) * 0.7;
     const backPts = base.map((p, i) => {
-      const th = i/POINTS*TAU;
-      const bump = 1 + 0.05*Math.sin(th*3 + wob*BACK_MS) + 0.03*Math.sin(th*7 - wob*BACK_MS*0.7);
+      const th = i / POINTS * TAU;
+      const bump = 1 + 0.05 * Math.sin(th * 3 + wob * BACK_MS) + 0.03 * Math.sin(th * 7 - wob * BACK_MS * 0.7);
       return {
         x: (p.x * BACK_SCALE * bump) + BACK_OFFSET.x,
         y: (p.y * BACK_SCALE * bump) + BACK_OFFSET.y
@@ -640,16 +769,12 @@ let backBlobOpacity = 0;
 
   function beginMorph(nextSets, ms, meta){
     const k = Math.max(currentSets.length, nextSets.length);
-    const fromK = expandByCopyNoOffset(currentSets, k);
-    const toK = expandByCopyNoOffset(nextSets, k);
-
-    fromSets = deepCopy(fromK);
-    toSets = deepCopy(toK);
+    fromSets = deepCopy(expandByCopyNoOffset(currentSets, k));
+    toSets = deepCopy(expandByCopyNoOffset(nextSets, k));
     morphStart = performance.now();
     morphDur = ms;
     morphing = true;
-    morphMeta = meta || {type:"same",k};
-
+    morphMeta = meta || { type: "same", k };
     setBusy(true);
     start();
   }
@@ -657,19 +782,18 @@ let backBlobOpacity = 0;
   function applyMorphOpacities(tt){
     if(!morphMeta) return;
     const k = morphMeta.k || currentSets.length;
-
-    if(morphMeta.type === "split" && k>1){
-      for(let i=0;i<k;i++){
-        const o = (i===0) ? 1 : Math.min(1, easeOut(tt*1.4));
+    if(morphMeta.type === "split" && k > 1){
+      for(let i = 0; i < k; i++){
+        const o = (i === 0) ? 1 : Math.min(1, easeOut(tt * 1.4));
         if(group.children[i]) group.children[i].setAttribute("opacity", String(o));
       }
       return;
     }
-    if(morphMeta.type === "combine" && k>1){
+    if(morphMeta.type === "combine" && k > 1){
       const fadeStart = 0.55;
       const fadeT = tt < fadeStart ? 0 : Math.min(1, (tt - fadeStart) / (1 - fadeStart));
-      for(let i=0;i<k;i++){
-        const o = (i===0) ? 1 : String(1 - easeOut(fadeT));
+      for(let i = 0; i < k; i++){
+        const o = (i === 0) ? 1 : String(1 - easeOut(fadeT));
         if(group.children[i]) group.children[i].setAttribute("opacity", String(o));
       }
     }
@@ -682,22 +806,18 @@ let backBlobOpacity = 0;
 
   let last = performance.now();
   function tick(now){
-    const dt = Math.min(.033, (now-last)/1000);
+    const dt = Math.min(0.033, (now - last) / 1000);
     last = now;
 
     if(zoomAnim){
-      const t=(now-zoomAnim.start)/MS_ZOOM;
-      if(t>=1){
-        zoomPct=zoomAnim.to;
-        zoomAnim=null;
-      } else {
-        zoomPct = lerp(zoomAnim.from, zoomAnim.to, easeOut(Math.max(0,Math.min(1,t))));
-      }
+      const t = (now - zoomAnim.start) / MS_ZOOM;
+      if(t >= 1){ zoomPct = zoomAnim.to; zoomAnim = null; }
+      else zoomPct = lerp(zoomAnim.from, zoomAnim.to, easeOut(Math.max(0, Math.min(1, t))));
       updateWorld();
     }
 
-    if(mode==="blob" && !morphing && !isEditing){
-      updateBlobCtrl(dt, now/1000);
+    if(mode === "blob" && !morphing && !isEditing){
+      updateBlobCtrl(dt, now / 1000);
       currentSets = blobFromCtrl();
       render();
       raf = requestAnimationFrame(tick);
@@ -705,42 +825,34 @@ let backBlobOpacity = 0;
     }
 
     if(morphing){
-      const tt = Math.min(1, (now-morphStart)/morphDur);
+      const tt = Math.min(1, (now - morphStart) / morphDur);
       const e = easeInOut(tt);
       const k = Math.max(fromSets.length, toSets.length);
       ensurePaths(k);
 
-      const interp = fromSets.map((a,si)=>{
+      currentSets = fromSets.map((a, si) => {
         const b = toSets[si];
         const out = new Array(POINTS);
-        for(let i=0;i<POINTS;i++){
+        for(let i = 0; i < POINTS; i++){
           out[i] = { x: lerp(a[i].x, b[i].x, e), y: lerp(a[i].y, b[i].y, e) };
         }
         return out;
       });
-      currentSets = interp;
       applyMorphOpacities(tt);
 
-      if(tt>=1){
-        morphing=false;
+      if(tt >= 1){
+        morphing = false;
         currentSets = deepCopy(toSets);
-
-        // guarantee combine ends as ONE item
-        if(morphMeta && morphMeta.type==="combine" && morphMeta.targetSingleSets){
+        if(morphMeta && morphMeta.type === "combine" && morphMeta.targetSingleSets){
           currentSets = deepCopy(morphMeta.targetSingleSets);
           toSets = deepCopy(currentSets);
           ensurePaths(1);
-          if(group.firstChild) group.firstChild.setAttribute("opacity","1");
+          if(group.firstChild) group.firstChild.setAttribute("opacity", "1");
         }
-
         morphMeta = null;
         setBusy(false);
         setOk();
-
-        // === NEW: continue queued transitions (circle-in-between) ===
-        if(transitioning){
-          runNextTransitionStep();
-        }
+        if(transitioning) runNextTransitionStep();
       }
     }
 
@@ -749,97 +861,51 @@ let backBlobOpacity = 0;
   }
 
   function isCssColor(str){
-    const s=str.trim();
+    const s = str.trim();
     if(!s) return false;
-    const test=document.createElement("div");
-    test.style.color="";
-    test.style.color=s;
+    const test = document.createElement("div");
+    test.style.color = "";
+    test.style.color = s;
     return !!test.style.color;
   }
 
-  /* ===== Procedural PERFECT basic shapes ===== */
   function proceduralShape(name){
     const n = name.toLowerCase().trim();
-    if(n==="circle"){
-      const sets=[makeCirclePoints(BASE_R)];
-      normalizeTotal(sets);
-      return sets;
-    }
-    if(n==="oval"){
-      const sets=[makeEllipsePoints(BASE_R*1.12, BASE_R*0.78)];
-      normalizeTotal(sets);
-      return sets;
-    }
-    if(n==="square"){
-      const sets=[makeRegularPolygonPoints(4, BASE_R*1.08)];
-      normalizeTotal(sets);
-      return sets;
-    }
-    if(n==="rectangle"){
-      const pts=makeEllipsePoints(BASE_R*1.25, BASE_R*0.78);
-      const sets=[pts];
-      normalizeTotal(sets);
-      return sets;
-    }
-    if(n==="triangle"){
-      const sets=[makeRegularPolygonPoints(3, BASE_R*1.18)];
-      normalizeTotal(sets);
-      return sets;
-    }
-    if(n==="diamond"){
-      const sets=[makeDiamondPoints(BASE_R*1.15)];
-      normalizeTotal(sets);
-      return sets;
-    }
-    if(n==="pentagon"){
-      const sets=[makeRegularPolygonPoints(5, BASE_R*1.18)];
-      normalizeTotal(sets);
-      return sets;
-    }
-    if(n==="hexagon"){
-      const sets=[makeRegularPolygonPoints(6, BASE_R*1.18)];
-      normalizeTotal(sets);
-      return sets;
-    }
+    if(n === "circle"){ const s = [makeCirclePoints(BASE_R)]; normalizeTotal(s); return s; }
+    if(n === "oval"){ const s = [makeEllipsePoints(BASE_R * 1.12, BASE_R * 0.78)]; normalizeTotal(s); return s; }
+    if(n === "square"){ const s = [makeRegularPolygonPoints(4, BASE_R * 1.08)]; normalizeTotal(s); return s; }
+    if(n === "rectangle"){ const s = [makeEllipsePoints(BASE_R * 1.25, BASE_R * 0.78)]; normalizeTotal(s); return s; }
+    if(n === "triangle"){ const s = [makeRegularPolygonPoints(3, BASE_R * 1.18)]; normalizeTotal(s); return s; }
+    if(n === "diamond"){ const s = [makeDiamondPoints(BASE_R * 1.15)]; normalizeTotal(s); return s; }
+    if(n === "pentagon"){ const s = [makeRegularPolygonPoints(5, BASE_R * 1.18)]; normalizeTotal(s); return s; }
+    if(n === "hexagon"){ const s = [makeRegularPolygonPoints(6, BASE_R * 1.18)]; normalizeTotal(s); return s; }
     return null;
   }
 
-  // ✅ current "direct" plan builder (kept)
   function buildPlan(current, target){
-    const m=current.length, n=target.length;
-
-    if(m===n){
-      const aligned = current.map((c,i)=>alignIndex(c, target[i]));
-      return { sets: aligned, ms: MS_DIRECT, meta:{type:"same",k:n} };
+    const m = current.length, n = target.length;
+    if(m === n){
+      const aligned = current.map((c, i) => alignIndex(c, target[i]));
+      return { sets: aligned, ms: MS_DIRECT, meta: { type: "same", k: n } };
     }
-
-    const k = Math.max(m,n);
+    const k = Math.max(m, n);
     let curK = expandByCopyNoOffset(current, k);
     let tgtK = expandByCopyNoOffset(target, k);
     normalizeTotal(curK);
     normalizeTotal(tgtK);
-
     curK = reorderByAssignment(curK, tgtK);
-    const alignedTgt = tgtK.map((t,i)=>alignIndex(curK[i], t));
+    const alignedTgt = tgtK.map((t, i) => alignIndex(curK[i], t));
 
-    // combine into 1: animate k paths toward the SINGLE target[0], then drop to 1 path
-    if(n===1 && m>1){
+    if(n === 1 && m > 1){
       const finalOne = deepCopy(target);
       normalizeTotal(finalOne);
       const final = finalOne[0];
-      const allToFinal = new Array(k).fill(0).map((_,i) => alignIndex(curK[i], final));
-      return { sets: allToFinal, ms: MS_MIX, meta:{type:"combine", k, targetSingleSets: finalOne} };
+      const allToFinal = new Array(k).fill(0).map((_, i) => alignIndex(curK[i], final));
+      return { sets: allToFinal, ms: MS_MIX, meta: { type: "combine", k, targetSingleSets: finalOne } };
     }
-
-    return { sets: alignedTgt, ms: MS_MIX, meta:{type:"split", k} };
+    return { sets: alignedTgt, ms: MS_MIX, meta: { type: "split", k } };
   }
 
-  /* ===== NEW: Circle-in-between transition rules =====
-     - 1 shape -> 1 shape: same as now (direct)
-     - 1 -> multi: go to circle first, then split to multi
-     - multi -> 1: go to circle first, then to target
-     - multi -> multi: go to circle first, then to target
-  */
   function makePerfectCircleSets(){
     const sets = [makeCirclePoints(BASE_R)];
     normalizeTotal(sets);
@@ -847,38 +913,19 @@ let backBlobOpacity = 0;
   }
 
   function queueTransitionSteps(targetSets){
-    // normalize + apply spread (for multi)
     const tgt = applySpread(deepCopy(targetSets));
     normalizeTotal(tgt);
-
-    const m = currentSets.length;
-    const n = tgt.length;
-
-    // If already 1->1: do the old behavior
-    if(m===1 && n===1){
-      transitionQueue = [
-        { sets: tgt, ms: MS_DIRECT, meta:{type:"same", k:1} }
-      ];
+    if(currentSets.length === 1 && tgt.length === 1){
+      transitionQueue = [{ sets: tgt, ms: MS_DIRECT, meta: { type: "same", k: 1 } }];
       return;
     }
-
-    // Otherwise: ALWAYS go through circle first
     const circle = makePerfectCircleSets();
-
-    // step A: current -> circle (if already circle-ish, still morph nicely)
-    const planToCircle = buildPlan(currentSets, circle);
-
-    // step B: circle -> target (split/combine/same)
-    const planFromCircle = buildPlan(circle, tgt);
-
-    // Force "circle fully" (single) between steps.
-    transitionQueue = [planToCircle, planFromCircle];
+    transitionQueue = [buildPlan(currentSets, circle), buildPlan(circle, tgt)];
   }
 
   function runNextTransitionStep(){
-    if(morphing) return;
-    if(transitionQueue.length === 0){
-      transitioning = false;
+    if(morphing || transitionQueue.length === 0){
+      if(transitionQueue.length === 0) transitioning = false;
       return;
     }
     const step = transitionQueue.shift();
@@ -886,152 +933,171 @@ let backBlobOpacity = 0;
   }
 
   async function morphToTargetWithRules(targetSets){
-    // stop any auto while user commands a morph
     stopAuto();
     exitEdit();
-
-    // queue steps and run
     transitioning = true;
     queueTransitionSteps(targetSets);
     setBusy(true);
     runNextTransitionStep();
   }
 
-  /* Export */
+  /* Export & Copy (iFrame-safe fallback) */
   function exportSVGString(){
-    const vb="-220 -220 440 440";
-    const ds=[...group.children].map(p=>p.getAttribute("d")||"").filter(Boolean);
-    const paths=ds.map(d=>`<path d="${d}" fill="${fillColor}"/>`).join("\n");
-    return `
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb}">
-  <g transform="translate(${panX} ${panY}) scale(${zoomPct/100}) rotate(${rotationDeg})">
-${paths}
-  </g>
-</svg>`.trim();
+    const vb = "-220 -220 440 440";
+    const ds = [...group.children].map(p => p.getAttribute("d") || "").filter(Boolean);
+    const paths = ds.map(d => `<path d="${d}" fill="${fillColor}"/>`).join("\n");
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb}">\n  <g transform="translate(${panX} ${panY}) scale(${zoomPct/100}) rotate(${rotationDeg})">\n${paths}\n  </g>\n</svg>`;
   }
-  function doCopy(){ navigator.clipboard.writeText(exportSVGString()); }
+
+  function doCopy(){
+    const text = exportSVGString();
+    try{
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      ta.remove();
+    }catch(e){
+      if(navigator.clipboard) navigator.clipboard.writeText(text).catch(() => {});
+    }
+  }
+
   function doExport(){
-    const text=exportSVGString();
-    const blob=new Blob([text],{type:"image/svg+xml;charset=utf-8"});
-    const url=URL.createObjectURL(blob);
-    const a=document.createElement("a");
-    a.href=url;a.download="shape.svg";
+    const text = exportSVGString();
+    const blob = new Blob([text], { type: "image/svg+xml;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = "shape.svg";
     document.body.appendChild(a);
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
   }
 
-  /* Blob mode */
-  const blobCtrl = Array.from({length:BLOB_CTRL},(_,i)=>({r:1,v:0,seed:(i+1)*999.123}));
+  /* Organic Blob Mode */
+  const blobCtrl = Array.from({ length: BLOB_CTRL }, (_, i) => ({ r: 1, v: 0, seed: (i + 1) * 999.123 }));
   function rand01(x){
-    const s=Math.sin(x)*43758.5453123;
-    return s-Math.floor(s);
+    const s = Math.sin(x) * 43758.5453123;
+    return s - Math.floor(s);
   }
-  function updateBlobCtrl(dt,t){
-    for(let i=0;i<BLOB_CTRL;i++){
-      const c=blobCtrl[i];
-      const target=1+.08*Math.sin(t*.55+i*.95)+.04*Math.sin(t*.23+i*1.65);
-      const n=(rand01(c.seed+t*.35)-.5)*.16;
-      const k=2.8,damp=2.2;
-      const a=k*(target+n-c.r)-damp*c.v;
-      c.v+=a*dt;
-      c.r+=c.v*dt;
+  function updateBlobCtrl(dt, t){
+    for(let i = 0; i < BLOB_CTRL; i++){
+      const c = blobCtrl[i];
+      const target = 1 + 0.08 * Math.sin(t * 0.55 + i * 0.95) + 0.04 * Math.sin(t * 0.23 + i * 1.65);
+      const n = (rand01(c.seed + t * 0.35) - 0.5) * 0.16;
+      const a = 2.8 * (target + n - c.r) - 2.2 * c.v;
+      c.v += a * dt;
+      c.r += c.v * dt;
     }
   }
-  function catmullRomClosed(ctrlPts,samples){
-    const n=ctrlPts.length,out=new Array(samples),get=i=>ctrlPts[(i%n+n)%n];
-    for(let s=0;s<samples;s++){
-      const tt=s/samples*n,i=Math.floor(tt),u=tt-i,p0=get(i-1),p1=get(i),p2=get(i+1),p3=get(i+2);
-      const u2=u*u,u3=u2*u;
-      const x=.5*((2*p1.x)+(-p0.x+p2.x)*u+(2*p0.x-5*p1.x+4*p2.x-p3.x)*u2+(-p0.x+3*p1.x-3*p2.x+p3.x)*u3);
-      const y=.5*((2*p1.y)+(-p0.y+p2.y)*u+(2*p0.y-5*p1.y+4*p2.y-p3.y)*u2+(-p0.y+3*p1.y-3*p2.y+p3.y)*u3);
-      out[s]={x,y};
+  function catmullRomClosed(ctrlPts, samples){
+    const n = ctrlPts.length, out = new Array(samples), get = i => ctrlPts[(i % n + n) % n];
+    for(let s = 0; s < samples; s++){
+      const tt = s / samples * n, i = Math.floor(tt), u = tt - i;
+      const p0 = get(i - 1), p1 = get(i), p2 = get(i + 1), p3 = get(i + 2);
+      const u2 = u * u, u3 = u2 * u;
+      out[s] = {
+        x: 0.5 * ((2 * p1.x) + (-p0.x + p2.x) * u + (2 * p0.x - 5 * p1.x + 4 * p2.x - p3.x) * u2 + (-p0.x + 3 * p1.x - 3 * p2.x + p3.x) * u3),
+        y: 0.5 * ((2 * p1.y) + (-p0.y + p2.y) * u + (2 * p0.y - 5 * p1.y + 4 * p2.y - p3.y) * u2 + (-p0.y + 3 * p1.y - 3 * p2.y + p3.y) * u3)
+      };
     }
     return out;
   }
   function blobFromCtrl(){
-    const ctrlPts=new Array(BLOB_CTRL);
-    for(let i=0;i<BLOB_CTRL;i++){
-      const th=i/BLOB_CTRL*TAU, r=BASE_R*blobCtrl[i].r;
-      ctrlPts[i]={x:r*Math.cos(th), y:r*Math.sin(th)};
+    const ctrlPts = new Array(BLOB_CTRL);
+    for(let i = 0; i < BLOB_CTRL; i++){
+      const th = i / BLOB_CTRL * TAU, r = BASE_R * blobCtrl[i].r;
+      ctrlPts[i] = { x: r * Math.cos(th), y: r * Math.sin(th) };
     }
-    const pts=catmullRomClosed(ctrlPts,POINTS);
+    const pts = catmullRomClosed(ctrlPts, POINTS);
     normalizeTotal([pts]);
     return [pts];
   }
 
-  /* Shapes loading */
+  /* Shape Loading (built-in paths first, optional shapes/*.svg fallback) */
   function splitPathData(d){
     if(!d) return [];
-    const m=d.match(/[Mm][^Mm]*/g);
-    return m ? m.map(s=>s.trim()).filter(Boolean) : [d];
-  }
-  function parseViewBox(svgEl){
-    const vb=svgEl.getAttribute("viewBox");
-    if(!vb) return null;
-    const parts=vb.trim().split(/[\s,]+/).map(Number);
-    if(parts.length!==4||parts.some(x=>!Number.isFinite(x))) return null;
-    return {minX:parts[0], minY:parts[1]};
+    const m = d.match(/[Mm][^Mm]*/g);
+    return m ? m.map(s => s.trim()).filter(Boolean) : [d];
   }
   function clearMeasureGroup(){
     while(measureGroup.firstChild) measureGroup.removeChild(measureGroup.firstChild);
   }
   function samplePathElement(pathEl){
-    const L=pathEl.getTotalLength();
-    if(!isFinite(L)||L<=0) return null;
-    const pts=[];
-    for(let i=0;i<POINTS;i++){
-      const p=pathEl.getPointAtLength(i/POINTS*L);
-      pts.push({x:p.x,y:p.y});
+    const L = pathEl.getTotalLength();
+    if(!isFinite(L) || L <= 0) return null;
+    const pts = [];
+    for(let i = 0; i < POINTS; i++){
+      const p = pathEl.getPointAtLength(i / POINTS * L);
+      pts.push({ x: p.x, y: p.y });
     }
     return pts;
   }
 
-  const cache={}, missing=new Set();
+  function loadBuiltinPath(key){
+    const d0 = BUILTIN_PATHS[key];
+    if(!d0) return null;
+    clearMeasureGroup();
+    const wrap = document.createElementNS("http://www.w3.org/2000/svg", "g");
+    measureGroup.appendChild(wrap);
+    const sets = [];
+    for(const part of splitPathData(d0)){
+      const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      p.setAttribute("d", part);
+      wrap.appendChild(p);
+      const pts = samplePathElement(p);
+      if(pts) sets.push(pts);
+    }
+    if(!sets.length) return null;
+    normalizeTotal(sets);
+    return sets;
+  }
+
+  const cache = {}, missing = new Set();
   async function loadShapeByName(name){
-    const file=name.toLowerCase().trim().replace(/\s+/g,"-") + ".svg";
+    const key = name.toLowerCase().trim().replace(/\s+/g, "-");
+    if(cache[key]) return cache[key];
+
+    const builtin = loadBuiltinPath(key);
+    if(builtin){
+      cache[key] = builtin;
+      return builtin;
+    }
+
+    const file = key + ".svg";
     if(missing.has(file)) return null;
-    if(cache[file]) return cache[file];
-
     try{
-      const res=await fetch("shapes/"+file,{cache:"force-cache"});
+      const res = await fetch("shapes/" + file, { cache: "force-cache" });
       if(!res.ok){ missing.add(file); return null; }
-
-      const txt=await res.text();
-      const doc=new DOMParser().parseFromString(txt,"image/svg+xml");
-      const svgEl=doc.querySelector("svg");
+      const txt = await res.text();
+      const doc = new DOMParser().parseFromString(txt, "image/svg+xml");
+      const svgEl = doc.querySelector("svg");
       if(!svgEl){ missing.add(file); return null; }
-
-      const paths=[...svgEl.querySelectorAll("path")];
+      const paths = [...svgEl.querySelectorAll("path")];
       if(!paths.length){ missing.add(file); return null; }
-
       clearMeasureGroup();
-      const wrap=document.createElementNS("http://www.w3.org/2000/svg","g");
+      const wrap = document.createElementNS("http://www.w3.org/2000/svg", "g");
       measureGroup.appendChild(wrap);
-
-      const vb=parseViewBox(svgEl);
-      if(vb) wrap.setAttribute("transform",`translate(${-vb.minX} ${-vb.minY})`);
-
-      const sets=[];
+      const sets = [];
       for(const el of paths){
-        const d0=el.getAttribute("d");
+        const d0 = el.getAttribute("d");
         if(!d0) continue;
-        const parts=splitPathData(d0);
-        for(const part of parts){
-          const p=document.createElementNS("http://www.w3.org/2000/svg","path");
-          p.setAttribute("d",part);
-          const tr=el.getAttribute("transform");
-          if(tr) p.setAttribute("transform",tr);
+        for(const part of splitPathData(d0)){
+          const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+          p.setAttribute("d", part);
+          const tr = el.getAttribute("transform");
+          if(tr) p.setAttribute("transform", tr);
           wrap.appendChild(p);
-          const pts=samplePathElement(p);
+          const pts = samplePathElement(p);
           if(pts) sets.push(pts);
         }
       }
       if(!sets.length){ missing.add(file); return null; }
-
       normalizeTotal(sets);
-      cache[file]=sets;
+      cache[key] = sets;
       return sets;
     }catch{
       missing.add(file);
@@ -1040,15 +1106,11 @@ ${paths}
   }
 
   function pushHistory(name){
-    if(history[history.length-1]!==name) history.push(name);
+    if(history[history.length - 1] !== name) history.push(name);
   }
-
   function stopAuto(){
-    if(autoTimer){
-      clearInterval(autoTimer);
-      autoTimer=null;
-    }
-    autoRunning=false;
+    if(autoTimer){ clearInterval(autoTimer); autoTimer = null; }
+    autoRunning = false;
   }
 
   async function goBlob(){
@@ -1056,73 +1118,55 @@ ${paths}
     exitEdit();
     transitioning = false;
     transitionQueue = [];
-    mode="blob";
-    currentName="blob";
+    mode = "blob";
+    currentName = "blob";
     pushHistory("blob");
     setBusy(false);
     setOk();
     start();
   }
 
-  async function applyShape(name,{keepAuto=false}={}){
-    const v=name.trim();
+  async function applyShape(name, { keepAuto = false } = {}){
+    const v = name.trim();
     if(!v) return;
-    const low=v.toLowerCase();
-
-    if(low===currentName){
-      setOk();
-      return;
-    }
-
+    const low = v.toLowerCase();
+    if(low === currentName){ setOk(); return; }
     if(!keepAuto) stopAuto();
     exitEdit();
-
     setBusy(true);
 
     let sets = proceduralShape(low);
-    if(!sets){
-      sets = await loadShapeByName(v);
-    }
-    if(!sets){
-      setBusy(false);
-      setErr();
-      return;
-    }
+    if(!sets) sets = await loadShapeByName(v);
+    if(!sets){ setBusy(false); setErr(); return; }
 
-    mode="shape";
-    currentName=low;
+    mode = "shape";
+    currentName = low;
     pushHistory(low);
-
-    // === NEW: apply rules (circle in between for any multi involvement)
     await morphToTargetWithRules(sets);
   }
 
   function chooseRandomOrder(){
-    const arr=SHAPES.slice();
-    for(let i=arr.length-1;i>0;i--){
-      const j=(Math.random()*(i+1))|0;
-      [arr[i],arr[j]]=[arr[j],arr[i]];
+    const arr = SHAPES.slice();
+    for(let i = arr.length - 1; i > 0; i--){
+      const j = (Math.random() * (i + 1)) | 0;
+      [arr[i], arr[j]] = [arr[j], arr[i]];
     }
     return arr;
   }
 
-  async function randomExisting({keepAuto=false}={}){
-    const cur=currentName;
-    const order=chooseRandomOrder();
-    for(const name of order){
-      const low=name.toLowerCase();
-      if(low===cur) continue;
+  async function randomExisting({ keepAuto = false } = {}){
+    const cur = currentName;
+    for(const name of chooseRandomOrder()){
+      const low = name.toLowerCase();
+      if(low === cur) continue;
       let sets = proceduralShape(low);
       if(!sets) sets = await loadShapeByName(name);
       if(!sets) continue;
-
       exitEdit();
       if(!keepAuto) stopAuto();
-
-      mode="shape";
-      currentName=low;
+      mode = "shape";
+      currentName = low;
       pushHistory(low);
-
       await morphToTargetWithRules(sets);
       return true;
     }
@@ -1132,96 +1176,32 @@ ${paths}
 
   function startAuto(){
     stopAuto();
-    autoRunning=true;
-    randomExisting({keepAuto:true});
-    autoTimer=setInterval(()=>{
-      if(!autoRunning) return;
-      randomExisting({keepAuto:true});
-    },5000);
+    autoRunning = true;
+    randomExisting({ keepAuto: true });
+    autoTimer = setInterval(() => {
+      if(autoRunning) randomExisting({ keepAuto: true });
+    }, 5000);
   }
 
   async function previous(){
     stopAuto();
-    if(history.length<=1) return;
+    if(history.length <= 1) return;
     history.pop();
-    const prev=history[history.length-1]||"blob";
-    if(prev==="blob"){
-      await goBlob();
-      return;
-    }
+    const prev = history[history.length - 1] || "blob";
+    if(prev === "blob"){ await goBlob(); return; }
     await applyShape(prev);
   }
 
-  /* Drag / pan (stable viewBox-unit panning) */
-  function toggleDrag(){
-    dragEnabled=!dragEnabled;
-    if(dragEnabled && isEditing) exitEdit();
-    panLayer.classList.toggle("on", dragEnabled);
-    panLayer.style.cursor = dragEnabled ? "grab" : "default";
-    dragging=false;
-  }
-
-  function viewBoxDeltaFromClientDelta(dxPx, dyPx){
-    const rect=svgRoot.getBoundingClientRect();
-    const vb=svgRoot.viewBox.baseVal;
-    const dxV = dxPx/rect.width * vb.width;
-    const dyV = dyPx/rect.height * vb.height;
-    return {dxV, dyV};
-  }
-
-  function onPanDown(e){
-    if(!dragEnabled||isEditing) return;
-    dragging=true;
-    pointerStart={x:e.clientX,y:e.clientY};
-    panStart={x:panX,y:panY};
-    panLayer.setPointerCapture?.(e.pointerId);
-    panLayer.style.cursor="grabbing";
-    e.preventDefault();
-  }
-  function onPanMove(e){
-    if(!dragging) return;
-    const dxPx = e.clientX - pointerStart.x;
-    const dyPx = e.clientY - pointerStart.y;
-    const {dxV,dyV}=viewBoxDeltaFromClientDelta(dxPx,dyPx);
-    panX = panStart.x + dxV;
-    panY = panStart.y + dyV;
-    updateWorld();
-    start();
-    e.preventDefault();
-  }
-  function onPanUp(){
-    dragging=false;
-    if(dragEnabled) panLayer.style.cursor="grab";
-  }
-
-  panLayer.addEventListener("pointerdown", onPanDown);
-  window.addEventListener("pointermove", onPanMove, {passive:false});
-  window.addEventListener("pointerup", onPanUp);
-
-  window.addEventListener("wheel", e=>{
-    if(isEditing) return;
-    const step=Math.sign(e.deltaY)>0 ? -6 : 6;
-    animateZoomTo(zoomPct+step);
-    e.preventDefault();
-  }, {passive:false});
-
-  /* Modal */
-  infoBtn.addEventListener("click", ()=> modal.classList.add("open"));
-  closeBtn.addEventListener("click", ()=> modal.classList.remove("open"));
-  modal.addEventListener("click", e=>{ if(e.target===modal) modal.classList.remove("open"); });
-  window.addEventListener("keydown", e=>{ if(e.key==="Escape") modal.classList.remove("open"); });
-
-  /* Commands */
+  /* Spread & BackBlob */
   function setSpread(val){
     const n = Number(val);
     if(!Number.isFinite(n)) return;
     spread = Math.max(0, Math.min(200, n));
     setOk();
   }
-
   function setBackBlob(arg){
-    const a = (arg||"").trim().toLowerCase();
-    if(a === "on"){ backBlobEnabled = true; setOk(); return; }
+    const a = (arg || "").trim().toLowerCase();
+    if(a === "on"){ backBlobEnabled = true; if(backBlobOpacity <= 0) backBlobOpacity = 0.25; setOk(); return; }
     if(a === "off"){ backBlobEnabled = false; setOk(); return; }
     const n = Number(a);
     if(Number.isFinite(n)){
@@ -1231,339 +1211,197 @@ ${paths}
     }
   }
 
-  cmd.addEventListener("keydown", async e=>{
-    if(e.key!=="Enter") return;
-
-    const raw=cmd.value.trim();
-    if(!raw){
-      await goBlob();
-      return;
-    }
-
-    const lower=raw.toLowerCase();
-
-    if(lower==="blob"){ await goBlob(); return; }
-    if(lower==="copy"){ doCopy(); setOk(); return; }
-    if(lower==="export"){ doExport(); setOk(); return; }
-    if(lower==="random"){ await randomExisting(); return; }
-    if(lower==="randomize"){ startAuto(); setOk(); return; }
-    if(lower==="stoprandom"){ stopAuto(); setOk(); return; }
-    if(lower==="previous"){ await previous(); return; }
-    if(lower==="drag"){ toggleDrag(); setOk(); return; }
-
-    if(lower.startsWith("zoom ")){ setZoom(lower.slice(5).trim()); setOk(); return; }
-    if(lower.startsWith("rotate ")){
-      const n=parseFloat(raw.slice(7).trim());
-      if(Number.isFinite(n)) setRotation(rotationDeg+n);
-      setOk();
-      return;
-    }
-
-    // NEW: spread command (space between multi shapes)
-    if(lower.startsWith("spread ")){
-      setSpread(lower.slice(7).trim());
-      // apply immediately to current multi shapes (no morph)
-      if(mode==="shape" && currentSets.length>1 && !morphing && !isEditing){
-        currentSets = applySpread(deepCopy(currentSets));
-        render(); start();
-      }
-      return;
-    }
-
-    // NEW: back blob toggles
-    if(lower.startsWith("backblob")){
-      const arg = raw.slice("backblob".length).trim();
-      setBackBlob(arg);
-      render(); start();
-      return;
-    }
-
-    // NEW: handle density
-    if(lower.startsWith("handles ")){
-      const n = Number(lower.slice(8).trim());
-      if(Number.isFinite(n)) {
-        handleLimit = Math.max(12, Math.min(160, Math.floor(n)));
-        if(isEditing) rebuildHandles();
-      }
-      setOk();
-      return;
-    }
-
-    if(isCssColor(raw)){ setFill(raw); setOk(); return; }
-    if(lower==="edit"){ toggleEdit(); setOk(); return; }
-
-    await applyShape(raw);
-  });
-
-  /* Edit mode: soft selection point dragging + click-to-add handles */
-  let handles=[], dragH=-1, dragHStart=null, origPts=null;
-  let handleLimit = 72; // NEW: adjustable handle density
-
-  function svgPointFromClient(clientX,clientY){
-    const pt=svgRoot.createSVGPoint();
-    pt.x=clientX;
-    pt.y=clientY;
-    const ctm=svgRoot.getScreenCTM();
-    if(!ctm) return {x:0,y:0};
-    const inv=ctm.inverse();
-    const p=pt.matrixTransform(inv);
-    return {x:p.x, y:p.y};
+  /* Drag / Pan */
+  function toggleDrag(){
+    dragEnabled = !dragEnabled;
+    if(dragEnabled && isEditing) exitEdit();
+    panLayer.classList.toggle("on", dragEnabled);
+    panLayer.style.cursor = dragEnabled ? "grab" : "default";
+    dragging = false;
   }
+  function viewBoxDeltaFromClientDelta(dxPx, dyPx){
+    const rect = svgRoot.getBoundingClientRect();
+    const vb = svgRoot.viewBox.baseVal;
+    return { dxV: dxPx / rect.width * vb.width, dyV: dyPx / rect.height * vb.height };
+  }
+  panLayer.addEventListener("pointerdown", e => {
+    if(!dragEnabled || isEditing) return;
+    dragging = true;
+    pointerStart = { x: e.clientX, y: e.clientY };
+    panStart = { x: panX, y: panY };
+    panLayer.setPointerCapture?.(e.pointerId);
+    panLayer.style.cursor = "grabbing";
+    e.preventDefault();
+  });
+  window.addEventListener("pointermove", e => {
+    if(!dragging) return;
+    const { dxV, dyV } = viewBoxDeltaFromClientDelta(e.clientX - pointerStart.x, e.clientY - pointerStart.y);
+    panX = panStart.x + dxV;
+    panY = panStart.y + dyV;
+    updateWorld();
+    start();
+    e.preventDefault();
+  }, { passive: false });
+  window.addEventListener("pointerup", () => {
+    dragging = false;
+    if(dragEnabled) panLayer.style.cursor = "grab";
+  });
+  window.addEventListener("wheel", e => {
+    if(isEditing) return;
+    animateZoomTo(zoomPct + (Math.sign(e.deltaY) > 0 ? -6 : 6));
+    e.preventDefault();
+  }, { passive: false });
 
+  /* Interactive Edit Mode */
+  let handles = [], dragH = -1, dragHStart = null, origPts = null, handleLimit = 72;
+
+  function svgPointFromClient(clientX, clientY){
+    const pt = svgRoot.createSVGPoint();
+    pt.x = clientX; pt.y = clientY;
+    const ctm = svgRoot.getScreenCTM();
+    if(!ctm) return { x: 0, y: 0 };
+    const p = pt.matrixTransform(ctm.inverse());
+    return { x: p.x, y: p.y };
+  }
   function clearEdit(){
     while(editLayer.firstChild) editLayer.removeChild(editLayer.firstChild);
   }
-
   function buildHandle(i){
-    const g=document.createElementNS("http://www.w3.org/2000/svg","g");
-    g.setAttribute("class","handle");
-    g.dataset.i=String(i);
-
-    const o=document.createElementNS("http://www.w3.org/2000/svg","circle");
-    o.setAttribute("r","6.4");
-    o.setAttribute("class","handleOutline");
-    g.appendChild(o);
-
-    const c=document.createElementNS("http://www.w3.org/2000/svg","circle");
-    c.setAttribute("r","4.4");
-    c.setAttribute("class","handleCore");
-    g.appendChild(c);
-
-    const r=document.createElementNS("http://www.w3.org/2000/svg","circle");
-    r.setAttribute("r","8.2");
-    r.setAttribute("class","handleRing");
-    g.appendChild(r);
-
+    const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+    g.setAttribute("class", "handle");
+    g.dataset.i = String(i);
+    for(const [r, cls] of [["6.4","handleOutline"], ["4.4","handleCore"], ["8.2","handleRing"]]){
+      const c = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+      c.setAttribute("r", r); c.setAttribute("class", cls);
+      g.appendChild(c);
+    }
     return g;
   }
-
-  function smartIdx(pts,limit){
-    const n=pts.length;
-    const step=Math.max(1,Math.floor(n/limit));
-    const idxs=[];
-    for(let i=0;i<n;i+=step) idxs.push(i);
-    const uniq=[...new Set(idxs.map(i=>((i%n)+n)%n))].sort((a,b)=>a-b);
-    return uniq.slice(0,Math.min(limit,uniq.length));
+  function smartIdx(pts, limit){
+    const n = pts.length, step = Math.max(1, Math.floor(n / limit)), idxs = [];
+    for(let i = 0; i < n; i += step) idxs.push(i);
+    return [...new Set(idxs.map(i => ((i % n) + n) % n))].sort((a, b) => a - b).slice(0, Math.min(limit, idxs.length));
   }
-
   function rebuildHandles(){
     clearEdit();
-    handles=[];
-    const pts=currentSets[0];
-    const idxs=smartIdx(pts, handleLimit);
-    for(const idx of idxs) handles.push({idx,node:null});
-
-    for(let i=0;i<handles.length;i++){
-      const node=buildHandle(i);
-      handles[i].node=node;
-      editLayer.appendChild(node);
-    }
+    handles = smartIdx(currentSets[0], handleLimit).map(idx => ({ idx, node: null }));
+    rebuildHandlesFromExplicit();
+  }
+  function rebuildHandlesFromExplicit(){
+    clearEdit();
+    handles.forEach((h, i) => { h.node = buildHandle(i); editLayer.appendChild(h.node); });
     updateEditHandles();
   }
-
   function updateEditHandles(){
     if(!isEditing) return;
-    for(let i=0;i<handles.length;i++){
-      const h=handles[i];
-      const p=currentSets[0][h.idx];
-      h.node.setAttribute("transform",`translate(${fmt(p.x)} ${fmt(p.y)})`);
-    }
+    handles.forEach(h => {
+      const p = currentSets[0][h.idx];
+      h.node.setAttribute("transform", `translate(${fmt(p.x)} ${fmt(p.y)})`);
+    });
   }
-
-  function softWeight(d, r){
-    if(d>=r) return 0;
-    const t = 1 - (d/r);
-    return Math.pow(t, EDIT_SOFT_POWER);
-  }
-
   function onHandleDown(e){
-    const t=e.target.closest?.(".handle");
+    const t = e.target.closest?.(".handle");
     if(!t) return;
     dragH = Number(t.dataset.i);
     dragHStart = svgPointFromClient(e.clientX, e.clientY);
-    origPts = currentSets[0].map(p => ({x:p.x,y:p.y}));
+    origPts = currentSets[0].map(p => ({ x: p.x, y: p.y }));
     t.setPointerCapture?.(e.pointerId);
-    e.preventDefault();
-    e.stopPropagation();
+    e.preventDefault(); e.stopPropagation();
   }
-
   function onHandleMove(e){
-    if(!isEditing || dragH<0) return;
+    if(!isEditing || dragH < 0) return;
     const p = svgPointFromClient(e.clientX, e.clientY);
-    const dx = p.x - dragHStart.x;
-    const dy = p.y - dragHStart.y;
-    const idx = handles[dragH].idx;
-
-    const base = origPts[idx];
-    const pts = currentSets[0];
-
-    for(let i=0;i<pts.length;i++){
+    const dx = p.x - dragHStart.x, dy = p.y - dragHStart.y;
+    const idx = handles[dragH].idx, base = origPts[idx], pts = currentSets[0];
+    for(let i = 0; i < pts.length; i++){
       const o = origPts[i];
-      const ddx = o.x - base.x;
-      const ddy = o.y - base.y;
-      const dist = Math.hypot(ddx, ddy);
-      const w = (i===idx) ? 1 : softWeight(dist, EDIT_SOFT_RADIUS);
-      pts[i].x = o.x + dx*w;
-      pts[i].y = o.y + dy*w;
+      const dist = Math.hypot(o.x - base.x, o.y - base.y);
+      const w = (i === idx) ? 1 : (dist >= EDIT_SOFT_RADIUS ? 0 : Math.pow(1 - dist / EDIT_SOFT_RADIUS, EDIT_SOFT_POWER));
+      pts[i].x = o.x + dx * w;
+      pts[i].y = o.y + dy * w;
     }
     normalizeTotal(currentSets);
-    render();
-    start();
+    render(); start();
     e.preventDefault();
   }
-
-  function onHandleUp(){
-    dragH=-1;
-    dragHStart=null;
-    origPts=null;
-  }
-
-  // === NEW: click outline to add/remove handles ===
-  function distPointToSegment(p, a, b){
-    const vx = b.x - a.x, vy = b.y - a.y;
-    const wx = p.x - a.x, wy = p.y - a.y;
-    const c1 = vx*wx + vy*wy;
-    if(c1 <= 0) return Math.hypot(p.x - a.x, p.y - a.y);
-    const c2 = vx*vx + vy*vy;
-    if(c2 <= c1) return Math.hypot(p.x - b.x, p.y - b.y);
-    const t = c1 / c2;
-    const px = a.x + t*vx;
-    const py = a.y + t*vy;
-    return Math.hypot(p.x - px, p.y - py);
-  }
-
+  function onHandleUp(){ dragH = -1; dragHStart = null; origPts = null; }
   function nearestPointIndex(pts, p){
-    // fast-ish scan (step) then refine near it
     const n = pts.length;
-    const step = 6;
-    let bestI=0, bestD=Infinity;
-
-    for(let i=0;i<n;i+=step){
+    let bestI = 0, bestD = Infinity;
+    for(let i = 0; i < n; i += 6){
       const d = Math.hypot(pts[i].x - p.x, pts[i].y - p.y);
-      if(d < bestD){ bestD=d; bestI=i; }
+      if(d < bestD){ bestD = d; bestI = i; }
     }
-    // refine in neighborhood
-    const window = 18;
-    for(let d=-window; d<=window; d++){
+    for(let d = -18; d <= 18; d++){
       const i = (bestI + d + n) % n;
       const dd = Math.hypot(pts[i].x - p.x, pts[i].y - p.y);
-      if(dd < bestD){ bestD=dd; bestI=i; }
+      if(dd < bestD){ bestD = dd; bestI = i; }
     }
-    return {index: bestI, dist: bestD};
+    return { index: bestI, dist: bestD };
   }
-
   function onEditClickAddHandle(e){
-    if(!isEditing) return;
-
-    // ignore if user clicked a handle (that’s drag)
-    if(e.target.closest?.(".handle")) return;
-
-    const p = svgPointFromClient(e.clientX, e.clientY);
-    const pts = currentSets[0];
-    const {index, dist} = nearestPointIndex(pts, p);
-
-    // only add if click is near outline
+    if(!isEditing || e.target.closest?.(".handle")) return;
+    const { index, dist } = nearestPointIndex(currentSets[0], svgPointFromClient(e.clientX, e.clientY));
     if(dist > 18) return;
-
     const exists = handles.some(h => h.idx === index);
-
     if(e.shiftKey){
-      // Shift+Click remove handle (if present), but keep minimum
       if(exists && handles.length > 8){
         handles = handles.filter(h => h.idx !== index);
         rebuildHandlesFromExplicit();
       }
       return;
     }
-
     if(!exists){
-      handles.push({idx:index,node:null});
-      // keep sorted for nicer distribution
-      handles.sort((a,b)=>a.idx-b.idx);
+      handles.push({ idx: index, node: null });
+      handles.sort((a, b) => a.idx - b.idx);
       rebuildHandlesFromExplicit();
     }
   }
-
-  function rebuildHandlesFromExplicit(){
-    clearEdit();
-    // re-create nodes from current "handles" list
-    for(let i=0;i<handles.length;i++){
-      const node = buildHandle(i);
-      handles[i].node = node;
-      editLayer.appendChild(node);
-    }
-    updateEditHandles();
-  }
-
   function enterEdit(){
     stopAuto();
     if(isEditing) return;
-    isEditing=true;
+    isEditing = true;
     document.body.classList.add("editing");
     hint.style.display = "block";
-
-    // If we're in blob mode, convert the blob to a single editable set.
-    if(mode==="blob"){
-      mode="shape";
-      currentName="custom";
+    if(mode === "blob"){
+      mode = "shape"; currentName = "custom";
       currentSets = combinedBlobFromSets(currentSets);
-      normalizeTotal(currentSets);
-      pushHistory("custom");
-    }
-
-    // If current shape has multiple sets, flatten to one (reasonable for editing)
-    if(currentSets.length > 1){
+      normalizeTotal(currentSets); pushHistory("custom");
+    } else if(currentSets.length > 1){
       currentSets = combinedBlobFromSets(currentSets);
       normalizeTotal(currentSets);
     }
-
-    // Ensure exactly 1 set for edit
-    currentSets = [ currentSets[0].map(p=>({x:p.x,y:p.y})) ];
+    currentSets = [currentSets[0].map(p => ({ x: p.x, y: p.y }))];
     normalizeTotal(currentSets);
-
     rebuildHandles();
-
     svgRoot.addEventListener("pointerdown", onHandleDown);
     svgRoot.addEventListener("click", onEditClickAddHandle);
-    window.addEventListener("pointermove", onHandleMove, {passive:false});
+    window.addEventListener("pointermove", onHandleMove, { passive: false });
     window.addEventListener("pointerup", onHandleUp);
-
-    // turn off pan layer while editing
-    if(dragEnabled){
-      dragEnabled=false;
-      panLayer.classList.remove("on");
-      panLayer.style.cursor="default";
-      dragging=false;
-    }
-
+    if(dragEnabled){ dragEnabled = false; panLayer.classList.remove("on"); dragging = false; }
     start();
   }
-
   function exitEdit(){
     if(!isEditing) return;
-    isEditing=false;
+    isEditing = false;
     document.body.classList.remove("editing");
     hint.style.display = "none";
-
     svgRoot.removeEventListener("pointerdown", onHandleDown);
     svgRoot.removeEventListener("click", onEditClickAddHandle);
     window.removeEventListener("pointermove", onHandleMove);
     window.removeEventListener("pointerup", onHandleUp);
-
     clearEdit();
   }
+  function toggleEdit(){ isEditing ? exitEdit() : enterEdit(); }
 
-  function toggleEdit(){
-    isEditing ? exitEdit() : enterEdit();
-  }
-
+  /* Init: start morphing blob & continuous voice immediately */
   function init(){
     setFill("#ffffff");
     setRotation(0);
     updateWorld();
-    cmd.classList.add("ok");
     ensureBackPath();
     goBlob();
+    startVoice();
   }
 
   init();
