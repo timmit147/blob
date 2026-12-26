@@ -453,7 +453,7 @@
     "balloon":"drop", "hot air balloon":"drop",
     "holland":"netherlands", "the netherlands":"netherlands",
     "hearth":"heart", "hart":"heart",
-    "kat":"cat", "kitty":"cat", "cats":"cat", "doggy":"dog", "puppy":"dog", "dogs":"dog",
+    "kat":"cat", "kitty":"cat", "cats":"cat", "doggy":"dog", "puppy":"dog", "dogs":"dog", "doc":"dog", "dock":"dog",
     "lightning":"lightning bolt", "bolt":"lightning bolt", "lightning-bolt":"lightning bolt",
     "moustache":"mustache", "plus sign":"plus", "x":"cross",
     "go back":"previous", "undo":"previous", "back":"previous",
@@ -684,8 +684,10 @@
     return null;
   }
 
-  async function runVoiceCommand(transcript){
-    const matchedShape = findShapeInTranscript(transcript);
+  async function runVoiceCommand(transcript, matchedShapeOverride = null){
+    // Use the exact shape selected from the browser's recognition alternatives.
+    // Re-parsing the raw sentence here can lose a valid match (e.g. "a dog").
+    const matchedShape = matchedShapeOverride || findShapeInTranscript(transcript);
     const normalized = normalizeVoiceCommand(transcript);
     const controlCommands = new Set([
       "blob","random","randomize","stoprandom","previous","copy","export",
@@ -850,7 +852,7 @@
           voiceCandidateTimer = null;
           pendingVoiceTranscript = '';
           if(chosenShape) lastInterimShape = chosenShape;
-          await runVoiceCommand(chosen);
+          await runVoiceCommand(chosen, chosenShape);
         } else if(chosenShape && chosenShape !== lastInterimShape){
           pendingVoiceTranscript = chosen;
           clearTimeout(voiceCandidateTimer);
@@ -859,7 +861,7 @@
             pendingVoiceTranscript = '';
             voiceCandidateTimer = null;
             const shape = findShapeInTranscript(stable);
-            if(shape){ lastInterimShape = shape; runVoiceCommand(stable); }
+            if(shape){ lastInterimShape = shape; runVoiceCommand(stable, shape); }
           }, 75);
         }
       }
