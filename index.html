@@ -451,6 +451,7 @@
   let lastQueuedNumber = "";
   let numberQueueBusy = false;
   let numberSequenceKey = "";
+  let numberSequenceResetTimer = null;
 
   const VOICE_ALIASES = {
     "plane":"plane", "airplane":"plane", "aeroplane":"plane", "plain":"plane",
@@ -883,6 +884,11 @@
             clearTimeout(voiceCandidateTimer);
             voiceCandidateTimer=null;
             pendingVoiceTranscript='';
+            clearTimeout(numberSequenceResetTimer);
+            numberSequenceResetTimer=setTimeout(()=>{
+              numberSequenceKey="";
+              lastQueuedNumber="";
+            },1100);
           }
           continue;
         }
