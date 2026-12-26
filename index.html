@@ -27,7 +27,7 @@
       position:fixed;left:50%;bottom:22px;transform:translateX(-50%);
       width:min(520px,92vw);
       pointer-events:none;z-index:20;
-      display:flex;justify-content:center;align-items:center;
+      display:flex;flex-direction:column;justify-content:center;align-items:center;gap:8px;
     }
     #voicePill{
       display:inline-flex;align-items:center;gap:10px;
@@ -48,6 +48,28 @@
     }
     #voiceStatus{
       white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+    }
+    #voiceTranscript{
+      display:none;
+      max-width:min(620px,92vw);
+      padding:10px 15px;
+      border:1px solid rgba(255,255,255,.13);
+      border-radius:14px;
+      background:rgba(10,14,25,.82);
+      color:rgba(233,238,252,.9);
+      font-size:15px;
+      line-height:1.45;
+      text-align:center;
+      overflow-wrap:anywhere;
+      box-shadow:0 8px 26px rgba(0,0,0,.2);
+    }
+    #voiceTranscript.visible{display:block}
+    #voiceTranscript .selected-word{
+      color:#5ee6a0;
+      font-weight:750;
+      text-decoration:underline;
+      text-decoration-color:rgba(94,230,160,.55);
+      text-underline-offset:3px;
     }
     #voicePill.listening{
       border-color:rgba(100,230,160,.65);
@@ -70,7 +92,8 @@
     }
 
     #shapeGroup{transform-origin:0 0}
-    svg path{transition:fill 600ms ease}
+    /* Avoid SVG paint interpolation flicker while paths are being morphed. */
+    svg path{transition:none}
 
     #editLayer{display:none}
     body.editing #editLayer{display:block}
@@ -133,6 +156,7 @@
       <span class="dot" aria-hidden="true"></span>
       <span id="voiceStatus">Starting microphone…</span>
     </div>
+    <div id="voiceTranscript" aria-live="polite"></div>
   </div>
 
 <script>
@@ -203,6 +227,7 @@
 
   const voicePill = document.getElementById("voicePill");
   const voiceStatus = document.getElementById("voiceStatus");
+  const voiceTranscript = document.getElementById("voiceTranscript");
   const panLayer = document.getElementById("panLayer");
   const hint = document.getElementById("hint");
 
@@ -432,6 +457,58 @@
 
   function setVoiceStatus(message){ voiceStatus.textContent = message; }
 
+  // Show the live transcript and highlight the word currently mapped to a shape.
+  function updateLiveTranscript(transcript){
+    const raw = String(transcript || "");
+    if(!raw.trim()){
+      voiceTranscript.textContent = "";
+      voiceTranscript.classList.remove("visible");
+      return;
+    }
+    voiceTranscript.replaceChildren();
+    voiceTranscript.classList.add("visible");
+
+    const selected = findShapeInTranscript(raw);
+    let range = null;
+    const normalized = raw.toLowerCase();
+    const phrases = [...new Set([...SHAPES, ...Object.keys(VOICE_ALIASES)])]
+      .sort((a,b) => b.length - a.length);
+    for(const phrase of phrases){
+      const value = VOICE_ALIASES[phrase] || phrase;
+      if(value !== selected) continue;
+      const escaped = phrase.replace(/[.*+?^${}()|[\]\\]/g, "\\  function setVoiceStatus(message){ voiceStatus.textContent = message; }
+
+  function normalizeVoiceCommand(transcript){").replace(/[-\\s]+/g, "[\\s-]+");
+      const match = new RegExp("\\b" + escaped + "\\b", "i").exec(raw);
+      if(match){ range = {start:match.index,end:match.index + match[0].length}; break; }
+    }
+
+    // If speech recognition misspells the selected shape, highlight the closest
+    // spoken word so the user can still see what the matcher is choosing.
+    if(!range && selected){
+      const tokens = [...raw.matchAll(/[a-z0-9]+/gi)];
+      let best = null;
+      for(const token of tokens){
+        const word = token[0].toLowerCase();
+        if(word.length < 3) continue;
+        const distance = voiceEditDistance(word, selected.replace(/\\s+/g,""));
+        const score = 1 - distance / Math.max(word.length, selected.replace(/\\s+/g,"").length);
+        if(!best || score > best.score) best = {start:token.index,end:token.index + token[0].length,score};
+      }
+      if(best && best.score >= 0.35) range = best;
+    }
+
+    if(!range){
+      voiceTranscript.textContent = raw;
+      return;
+    }
+    voiceTranscript.append(document.createTextNode(raw.slice(0,range.start)));
+    const mark = document.createElement("span");
+    mark.className = "selected-word";
+    mark.textContent = raw.slice(range.start,range.end);
+    voiceTranscript.append(mark, document.createTextNode(raw.slice(range.end)));
+  }
+
   function normalizeVoiceCommand(transcript){
     let s = transcript.toLowerCase().trim()
       .replace(/[.,!?;:]+$/g, "")
@@ -633,7 +710,7 @@
     if(recognition || !SpeechRecognition) return;
     recognition = new SpeechRecognition();
     recognition.continuous = true;
-    recognition.interimResults = false;
+    recognition.interimResults = true;
     // Keep English as the recognition language; use more alternatives so the
     // shape matcher can choose the closest plausible transcription.
     recognition.lang = "en-US";
@@ -654,15 +731,20 @@
       unbindUnlock();
       voicePill.classList.add("listening");
       setVoiceStatus("Listening… say a shape or command");
+      updateLiveTranscript("");
     };
 
     recognition.onresult = async event => {
       for(let i = event.resultIndex; i < event.results.length; i++){
         const res = event.results[i];
+
+        // Interim results update the visible sentence continuously while speaking.
+        const liveText = res[0]?.transcript || "";
+        if(liveText) updateLiveTranscript(liveText);
+
         if(!res.isFinal) continue;
 
-        // Prefer an alternative that contains a known shape, even if the
-        // recognizer's first transcription contains surrounding conversation.
+        // Prefer the alternative with the strongest shape match, then confidence.
         let chosen = res[0].transcript;
         let chosenScore = -1;
         for(let a = 0; a < res.length; a++){
@@ -675,6 +757,7 @@
             chosenScore = score;
           }
         }
+        updateLiveTranscript(chosen);
         await runVoiceCommand(chosen);
       }
     };
@@ -870,6 +953,9 @@
 
   function beginMorph(nextSets, ms, meta){
     const k = Math.max(currentSets.length, nextSets.length);
+    // Create any additional paths before the animation starts, keeping them
+    // hidden until the morph's own opacity curve reveals them.
+    ensurePaths(k);
     fromSets = deepCopy(expandByCopyNoOffset(currentSets, k));
     toSets = deepCopy(expandByCopyNoOffset(nextSets, k));
     morphStart = performance.now();
