@@ -30,7 +30,6 @@
       display:flex;flex-direction:column;justify-content:center;align-items:center;gap:8px;
     }
     #voicePill{
-      display:none!important;
       display:inline-flex;align-items:center;gap:10px;
       padding:10px 18px;border-radius:999px;
       border:1px solid var(--ui-b);
@@ -51,7 +50,8 @@
     #voicePill{padding:9px;border-radius:50%;min-width:28px;min-height:28px;justify-content:center}
     #voicePill .dot{width:9px;height:9px;flex-basis:9px}
     #voiceTranscript{
-      display:none;
+      display:block;
+      opacity:.9;
       max-width:min(620px,92vw);
       padding:10px 15px;
       border:1px solid rgba(255,255,255,.13);
@@ -459,7 +459,8 @@
     "balloon":"drop", "hot air balloon":"drop",
     "holland":"netherlands", "the netherlands":"netherlands",
     "hearth":"heart", "hart":"heart",
-    "kat":"cat", "kitty":"cat", "cats":"cat", "doggy":"dog", "puppy":"dog", "dogs":"dog",
+    "kat":"cat", "kitty":"cat", "cats":"cat", "katten":"cat", "poes":"cat",
+    "doggy":"dog", "puppy":"dog", "dogs":"dog", "hond":"dog", "honden":"dog",
     "lightning":"lightning bolt", "bolt":"lightning bolt", "lightning-bolt":"lightning bolt",
     "moustache":"mustache", "plus sign":"plus", "x":"cross",
     "go back":"previous", "undo":"previous", "back":"previous",
@@ -897,7 +898,9 @@
           voiceCandidateTimer = null;
           pendingVoiceTranscript = '';
           if(chosenShape) lastInterimShape = chosenShape;
-          await runVoiceCommand(chosen);
+          // Dispatch the shape already selected from the best speech alternative.
+          // Re-parsing the whole sentence can let filler words or number aliases override it.
+          await runVoiceCommand(chosenShape || chosen);
         } else if(chosenShape && chosenShape !== lastInterimShape){
           pendingVoiceTranscript = chosen;
           clearTimeout(voiceCandidateTimer);
@@ -906,7 +909,7 @@
             pendingVoiceTranscript = '';
             voiceCandidateTimer = null;
             const shape = findShapeInTranscript(stable);
-            if(shape){ lastInterimShape = shape; runVoiceCommand(stable); }
+            if(shape){ lastInterimShape = shape; runVoiceCommand(shape); }
           }, 75);
         }
       }
