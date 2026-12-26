@@ -476,11 +476,15 @@
     for(const phrase of phrases){
       const value = VOICE_ALIASES[phrase] || phrase;
       if(value !== selected) continue;
-      const escaped = phrase.replace(/[.*+?^${}()|[\]\\]/g, "\\  function setVoiceStatus(message){ voiceStatus.textContent = message; }
-
-  function normalizeVoiceCommand(transcript){").replace(/[-\\s]+/g, "[\\s-]+");
-      const match = new RegExp("\\b" + escaped + "\\b", "i").exec(raw);
-      if(match){ range = {start:match.index,end:match.index + match[0].length}; break; }
+      const at = raw.toLowerCase().indexOf(phrase.toLowerCase());
+      if(at >= 0){
+        const before = raw[at - 1] || " ";
+        const after = raw[at + phrase.length] || " ";
+        if(!/[a-z0-9]/i.test(before) && !/[a-z0-9]/i.test(after)){
+          range = {start:at,end:at + phrase.length};
+          break;
+        }
+      }
     }
 
     // If speech recognition misspells the selected shape, highlight the closest
