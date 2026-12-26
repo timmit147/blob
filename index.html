@@ -444,6 +444,8 @@
   let voiceCandidateTimer = null, pendingVoiceTranscript = "";
   let isListening = false, voiceBlocked = false, unlockBound = false;
   let lastVoiceCommand = "", lastVoiceCommandAt = 0;
+  let lastNumberCommandAt = 0;
+  let numberMorphDuration = 220;
 
   const VOICE_ALIASES = {
     "plane":"plane", "airplane":"plane", "aeroplane":"plane", "plain":"plane",
@@ -472,14 +474,16 @@
   // Each segment is a separate closed contour, matching the solid filled style
   // used by the other built-in shapes.
   function makeNumberPath(value){
-    // Each numeral is one continuous, filled outline (not disconnected
-    // seven-segment bars). The silhouettes are deliberately bold and simple.
+    // Rounded, bold numeral silhouettes. Corners are geometrically softened
+    // before sampling so all 25 numbers keep a smooth, friendly appearance.
     const glyphs = {
       "0":[[18,0],[82,0],[100,18],[100,82],[82,100],[18,100],[0,82],[0,18]],
       "1":[[28,18],[58,0],[82,0],[82,82],[100,82],[100,100],[12,100],[12,82],[42,82],[42,27],[28,38]],
       "2":[[0,18],[18,0],[82,0],[100,18],[100,42],[22,82],[100,82],[100,100],[0,100],[0,72],[76,34],[76,20],[24,20],[18,29],[0,29]],
       "3":[[0,18],[18,0],[82,0],[100,18],[100,42],[82,50],[100,58],[100,82],[82,100],[18,100],[0,82],[0,70],[22,70],[28,82],[72,82],[78,75],[78,62],[62,58],[38,58],[38,40],[62,40],[78,35],[78,25],[72,18],[28,18],[22,30],[0,30]],
-      "4":[[58,0],[82,0],[82,58],[100,58],[100,78],[82,78],[82,100],[58,100],[58,78],[0,78],[0,56]],
+      // Open-top 4: the central triangular counter is a real open notch,
+      // not a filled-in wedge, so its shape reads clearly at a glance.
+      "4":[[0,56],[58,0],[82,0],[82,56],[100,56],[100,78],[82,78],[82,100],[58,100],[58,78],[0,78]],
       "5":[[0,0],[100,0],[100,19],[24,19],[24,40],[82,40],[100,58],[100,82],[82,100],[18,100],[0,82],[0,70],[22,70],[28,82],[72,82],[78,75],[78,64],[72,58],[0,58]],
       "6":[[18,0],[100,0],[100,19],[30,19],[22,42],[82,42],[100,60],[100,82],[82,100],[18,100],[0,82],[0,20]],
       "7":[[0,0],[100,0],[100,20],[58,100],[32,100],[72,20],[0,20]],
@@ -494,12 +498,32 @@
     const offsetY = -glyphH*scale/2;
     return digits.map((digit,index)=>{
       const points = glyphs[digit];
-      const d = points.map((p,i)=>{
-        const x = (offsetX + (index*(glyphW+gap)+p[0]/100*glyphW)*scale).toFixed(2);
-        const y = (offsetY + p[1]/100*glyphH*scale).toFixed(2);
-        return (i===0?"M":"L")+x+" "+y;
-      }).join(" ")+" Z";
-      return d;
+      const rounded = points.map((p,i)=>{
+        const prev = points[(i + points.length - 1) % points.length];
+        const next = points[(i + 1) % points.length];
+        const lenA = Math.hypot(prev[0]-p[0],prev[1]-p[1]);
+        const lenB = Math.hypot(next[0]-p[0],next[1]-p[1]);
+        const cut = Math.min(7, lenA*0.22, lenB*0.22);
+        return {
+          in:{x:p[0]+(prev[0]-p[0])*cut/lenA,y:p[1]+(prev[1]-p[1])*cut/lenA},
+          out:{x:p[0]+(next[0]-p[0])*cut/lenB,y:p[1]+(next[1]-p[1])*cut/lenB},
+          corner:{x:p[0],y:p[1]}
+        };
+      });
+      const xy = p => ({
+        x:(offsetX+(index*(glyphW+gap)+p.x/100*glyphW)*scale).toFixed(2),
+        y:(offsetY+p.y/100*glyphH*scale).toFixed(2)
+      });
+      const first=xy(rounded[0].in);
+      let d="M"+first.x+" "+first.y+" ";
+      rounded.forEach((v)=>{
+        const q=xy(v.corner), out=xy(v.out);
+        d+="Q"+q.x+" "+q.y+" "+out.x+" "+out.y+" ";
+        const next=rounded[(rounded.indexOf(v)+1)%rounded.length];
+        const inn=xy(next.in);
+        d+="L"+inn.x+" "+inn.y+" ";
+      });
+      return d+"Z";
     }).join(" ");
   }
   for(let number=1;number<=25;number++){
@@ -724,6 +748,20 @@
       return;
     }
 
+    if(/^\\d+$/.test(command)){
+      const nowNumber = Date.now();
+      if(lastNumberCommandAt){
+        const cadence = nowNumber - lastNumberCommandAt;
+        if(cadence >= 120 && cadence <= 1800){
+          numberMorphDuration = Math.max(100, Math.min(520, cadence * 0.82));
+        }
+      }
+      lastNumberCommandAt = nowNumber;
+      await applyNumberAtCountingSpeed(command, numberMorphDuration);
+      setVoiceStatus(`Showing: ${command}`);
+      return;
+    }
+
     await applyShape(command);
     const failed = voicePill.classList.contains("err");
     setVoiceStatus(failed ? `Didn't find "${command}"` : `Showing: ${command}`);
@@ -822,7 +860,7 @@
             voiceCandidateTimer = null;
             const shape = findShapeInTranscript(stable);
             if(shape){ lastInterimShape = shape; runVoiceCommand(stable); }
-          }, 180);
+          }, 75);
         }
       }
     };
@@ -1023,7 +1061,7 @@
     morphMeta = meta || plan.meta || { type: "same" };
     morphStart = performance.now();
     morphProgress = 0;
-    morphDur = Math.max(2600, ms || plan.ms || MS_DIRECT);
+    morphDur = Math.max(90, ms || plan.ms || MS_DIRECT);
     morphing = true;
     ensurePaths(Math.max(fromSets.length, toSets.length));
     for(const p of group.children) p.setAttribute("opacity", "1");
@@ -1151,12 +1189,12 @@
     return sets;
   }
 
-  function queueTransitionSteps(targetSets){
+  function queueTransitionSteps(targetSets, duration){
     const target = applySpread(deepCopy(targetSets));
     normalizeTotal(target);
     // Keep the destination, not a precomputed path: if the user speaks again
     // mid-morph, alignment is calculated from the shape actually on screen.
-    transitionQueue = [{ target }];
+    transitionQueue = [{ target, duration }];
   }
 
   function runNextTransitionStep(){
@@ -1167,14 +1205,22 @@
     const step = transitionQueue.shift();
     const plan = buildPlan(currentSets, step.target);
     const meta = Object.assign({}, plan.meta || {}, { targetSets: deepCopy(step.target) });
-    beginMorph(step.target, plan.ms || MS_DIRECT, meta);
+    beginMorph(step.target, step.duration || plan.ms || MS_DIRECT, meta);
   }
 
-  async function morphToTargetWithRules(targetSets){
+  async function morphToTargetWithRules(targetSets, duration){
     stopAuto();
     exitEdit();
+    // A new spoken number takes over immediately from the exact shape
+    // currently on screen; it never waits for the previous morph to finish.
+    if(morphing){
+      morphing = false;
+      fromSets = null;
+      morphMeta = null;
+    }
+    transitionQueue = [];
     transitioning = true;
-    queueTransitionSteps(targetSets);
+    queueTransitionSteps(targetSets, duration);
     setBusy(true);
     runNextTransitionStep();
   }
@@ -1380,6 +1426,16 @@
     currentName = low;
     pushHistory(low);
     await morphToTargetWithRules(sets);
+  }
+
+  async function applyNumberAtCountingSpeed(number, duration){
+    const name = String(number);
+    const sets = await loadShapeByName(name);
+    if(!sets){ setBusy(false); setErr(); return; }
+    mode = "shape";
+    currentName = name;
+    pushHistory(name);
+    await morphToTargetWithRules(sets, duration);
   }
 
   function chooseRandomOrder(){
