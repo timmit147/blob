@@ -439,6 +439,7 @@
   /* ===== Voice Recognition (100% voice-only, auto-start + robust tap unlock) ===== */
   const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
   let recognition = null, voiceWanted = true, voiceRestartTimer = null;
+  let voiceCandidateTimer = null, pendingVoiceTranscript = "";
   let isListening = false, voiceBlocked = false, unlockBound = false;
   let lastVoiceCommand = "", lastVoiceCommandAt = 0;
 
@@ -792,30 +793,44 @@
     };
 
     recognition.onresult = async event => {
+      // Work from the best recognition alternative. A shape match matters
+      // more than the engine's raw confidence score.
       for(let i = event.resultIndex; i < event.results.length; i++){
-        const res = event.results[i];
-
-        // Interim results update the visible sentence continuously while speaking.
-        const liveText = res[0]?.transcript || "";
-        if(liveText) updateLiveTranscript(liveText);
-
-        if(!res.isFinal) continue;
-
-        // Prefer the alternative with the strongest shape match, then confidence.
-        let chosen = res[0].transcript;
+        const result = event.results[i];
+        let chosen = result[0]?.transcript || "";
         let chosenScore = -1;
-        for(let a = 0; a < res.length; a++){
-          const alternative = res[a].transcript;
-          const match = findShapeInTranscript(alternative);
-          const confidence = Number(res[a].confidence) || 0;
-          const score = (match ? 1 : 0) + confidence * 0.25;
+        for(let a = 0; a < result.length; a++){
+          const transcript = result[a]?.transcript || "";
+          const match = findShapeInTranscript(transcript);
+          const confidence = Number(result[a]?.confidence) || 0;
+          const score = (match ? 2 : 0) + confidence;
           if(score > chosenScore){
-            chosen = alternative;
+            chosen = transcript;
             chosenScore = score;
           }
         }
+        if(!chosen.trim()) continue;
         updateLiveTranscript(chosen);
-        await runVoiceCommand(chosen);
+
+        if(result.isFinal){
+          // A final result is the strongest signal: act immediately.
+          clearTimeout(voiceCandidateTimer);
+          voiceCandidateTimer = null;
+          pendingVoiceTranscript = "";
+          await runVoiceCommand(chosen);
+        } else if(findShapeInTranscript(chosen)){
+          // Also react to a stable interim phrase, so the shape can appear
+          // without waiting for a long silence. Reset the short timer as the
+          // person continues speaking, preventing early partial-word guesses.
+          pendingVoiceTranscript = chosen;
+          clearTimeout(voiceCandidateTimer);
+          voiceCandidateTimer = setTimeout(() => {
+            const stable = pendingVoiceTranscript;
+            pendingVoiceTranscript = "";
+            voiceCandidateTimer = null;
+            if(stable && findShapeInTranscript(stable)) runVoiceCommand(stable);
+          }, 650);
+        }
       }
     };
 
@@ -1157,18 +1172,13 @@
   }
 
   function queueTransitionSteps(targetSets){
-    const tgt = applySpread(deepCopy(targetSets));
-    normalizeTotal(tgt);
-    // Always pass through one rounded, organic intermediate. This prevents
-    // a direct point-to-point jump between very different outlines (for example
-    // cat -> dog) from folding the contour over itself.
-    const softBlob = makePerfectCircleSets();
-    const first = buildPlan(currentSets, softBlob);
-    const second = buildPlan(softBlob, tgt);
-    // Quick but still eased: two short stages keep the contour from snapping.
-    first.ms = 850;
-    second.ms = 850;
-    transitionQueue = [first, second];
+    const target = applySpread(deepCopy(targetSets));
+    normalizeTotal(target);
+    // One continuous, aligned morph. The old circle -> target detour looked
+    // like an extra shape was flashing in between what the user asked for.
+    const plan = buildPlan(currentSets, target);
+    plan.ms = 1050;
+    transitionQueue = [plan];
   }
 
   function runNextTransitionStep(){
